@@ -32,3 +32,38 @@ sta ancora elaborando il tag precedente e `503` se la scrittura non è disponibi
 Per il collaudo usa una tessera di prova e verifica il cambio di stato sulla
 pagina. La risposta HTTP conferma la scrittura, mentre l’esito dell’accesso
 arriva dallo stato PLC.
+
+## Avvio sulla Pi con PM2
+
+Tieni `aps-kiosk` e `aps-kiosk-rfid` nella stessa directory padre. Compila il
+frontend con `npm ci && npm run build` e il lettore con `make` nella rispettiva
+repo. In `aps-kiosk/.env` usa la porta del lettore compilato (`9999` nel
+sorgente RFID pubblicato).
+
+Usa lo stesso utente Linux con cui hai collaudato l’accesso al lettore.
+Termina eventuali istanze avviate a mano, poi esegui da `aps-kiosk`:
+
+```sh
+npm install --global pm2
+pm2 start ecosystem.config.cjs
+pm2 status
+```
+
+Per ripristinare i processi al riavvio, esegui `pm2 startup systemd`, poi
+esegui il comando mostrato da PM2 e salva la lista con `pm2 save`.
+
+```sh
+pm2 status
+pm2 restart aps-kiosk
+pm2 restart aps-kiosk-rfid
+```
+
+PM2 indirizza stdout e stderr dei due processi a `/dev/null` per ridurre le
+scritture sulla microSD. Se i processi esistono già in PM2, ricreali dalla
+configurazione aggiornata e salva la lista:
+
+```sh
+pm2 delete aps-kiosk aps-kiosk-rfid
+pm2 start ecosystem.config.cjs
+pm2 save
+```
