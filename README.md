@@ -41,6 +41,15 @@ a partire da `OFFSET_BITS`. Dopo la terza risposta attende il cambio pagina
 del PLC. Se la sequenza in corso è incerta, il kiosk permette di annullarla e
 ripartire con una nuova lettura della tessera.
 
+## Chiusura del portone
+
+Alla pagina PLC 2, il pulsante Chiudi mantiene attivo il bit 8 a partire da
+`OFFSET_BITS` e mostra lo stato da `closeMesg`. Il frontend rinnova la pressione
+finché il pulsante è premuto. Il backend rilascia il bit al rilascio, al
+cambio pagina o dopo 400 ms senza rinnovo. Se perde la comunicazione PLC,
+azzera il bit prima di riprendere il watchdog. Il passaggio al PIN è deciso
+dal PLC.
+
 ## Avvio sulla Pi con PM2
 
 Tieni `aps-kiosk` e `aps-kiosk-rfid` nella stessa directory padre. Compila il

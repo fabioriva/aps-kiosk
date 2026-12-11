@@ -5,7 +5,11 @@ const MAX_PENDING_COMMANDS = 8;
 const CONFIRM_PAGE = 7;
 const CONFIRMATIONS = 3;
 const CONFIRM_PULSE_MS = 100;
-const HEARTBEAT = Buffer.of(1);
+const CLOSE_PAGE = 2;
+const CLOSE_BIT = 8;
+const CLOSE_LEASE_MS = 400;
+const HIGH = Buffer.of(1);
+const LOW = Buffer.of(0);
 
 export function decodeState(buffer) {
   if (buffer.length < 20) throw new Error('Stato PLC incompleto');
@@ -30,6 +34,10 @@ export function startPlc(config) {
   let queue = Promise.resolve();
   let pendingCommands = 0;
   let confirmationStep = null;
+  let closeHold = null;
+  let closeTimer;
+  let closeReleasePending = config.bitsOffset !== undefined;
+  const releasedIds = new Set();
 
   function status() {
     if (failed || (sample && performance.now() - sample.time >= staleMs)) return 'offline';
@@ -45,6 +53,7 @@ export function startPlc(config) {
   async function fail(error) {
     if (!failed) console.warn(`PLC: ${error.message}`);
     failed = true;
+    stopCloseHold();
     if (client.connected) {
       try {
         await client.disconnect();
@@ -64,10 +73,52 @@ export function startPlc(config) {
       confirmationStep = 0;
     }
     sample = { values, time: performance.now(), lastSuccessAt: new Date().toISOString() };
+    if (closeHold && (values.page !== CLOSE_PAGE || values.uid !== closeHold.uid)) stopCloseHold();
   }
 
   function writeBit(bit, value) {
     return client.writeArea(snap7.Area.DB, config.db, config.bitsOffset * 8 + bit, snap7.WordLen.Bit, value);
+  }
+
+  function rememberRelease(id) {
+    releasedIds.add(id);
+    if (releasedIds.size > 32) releasedIds.delete(releasedIds.values().next().value);
+  }
+
+  function stopCloseHold() {
+    if (!closeHold) return;
+    clearTimeout(closeTimer);
+    rememberRelease(closeHold.id);
+    closeHold = null;
+    closeReleasePending = true;
+  }
+
+  async function clearCloseBit() {
+    if (!closeReleasePending) return;
+    await writeBit(CLOSE_BIT, LOW);
+    closeReleasePending = false;
+  }
+
+  function queueCloseRelease() {
+    return enqueue(async () => {
+      if (!client.connected) return 'unavailable';
+      try {
+        await clearCloseBit();
+        return 'written';
+      } catch (error) {
+        await fail(error);
+        return 'unavailable';
+      }
+    });
+  }
+
+  function renewCloseHold() {
+    clearTimeout(closeTimer);
+    closeHold.expiresAt = performance.now() + CLOSE_LEASE_MS;
+    closeTimer = setTimeout(() => {
+      stopCloseHold();
+      void queueCloseRelease();
+    }, CLOSE_LEASE_MS);
   }
 
   async function command(operation) {
@@ -94,10 +145,13 @@ export function startPlc(config) {
   async function poll() {
     try {
       if (failed || !client.connected) await client.connectTo(config.ip, config.rack, config.slot);
+      if (closeHold && performance.now() >= closeHold.expiresAt) stopCloseHold();
+      await clearCloseBit();
       if (config.bitsOffset !== undefined) {
-        await writeBit(0, HEARTBEAT);
+        await writeBit(0, HIGH);
       }
       await readState();
+      await clearCloseBit();
       failed = false;
     } catch (error) {
       await fail(error);
@@ -113,8 +167,15 @@ export function startPlc(config) {
     } catch (error) {
       if (!signal.aborted || error.name !== 'AbortError') throw error;
     } finally {
+      stopCloseHold();
       await queue;
-      if (client.connected) await client.disconnect();
+      if (client.connected) {
+        try {
+          await clearCloseBit();
+        } finally {
+          await client.disconnect();
+        }
+      }
     }
   }
 
@@ -158,10 +219,10 @@ export function startPlc(config) {
         const nextStep = answer ? confirmationStep + 1 : CONFIRMATIONS;
         try {
           try {
-            await writeBit(bit, Buffer.of(1));
+            await writeBit(bit, HIGH);
             await delay(CONFIRM_PULSE_MS);
           } finally {
-            await writeBit(bit, Buffer.of(0));
+            await writeBit(bit, LOW);
           }
         } catch (error) {
           // The PLC may have counted the pulse even if its response was lost.
@@ -170,6 +231,43 @@ export function startPlc(config) {
         }
         confirmationStep = nextStep;
         return { confirmationStep };
+      });
+    },
+    async controlClose({ action, id, uid }) {
+      if (config.bitsOffset === undefined) return 'unavailable';
+
+      if (action === 'release') {
+        // A release can arrive before its press on a separate HTTP connection.
+        rememberRelease(id);
+        if (closeHold?.id !== id) return 'written';
+        stopCloseHold();
+        return queueCloseRelease();
+      }
+
+      if (action === 'hold') {
+        if (signal.aborted || closeHold?.id !== id || closeHold.uid !== uid
+            || performance.now() >= closeHold.expiresAt || status() !== 'online') {
+          return 'stale';
+        }
+        renewCloseHold();
+        return 'written';
+      }
+
+      return command(async () => {
+        if (closeHold || releasedIds.has(id)) return 'stale';
+        await readState();
+        if (signal.aborted || releasedIds.has(id)
+            || sample.values.page !== CLOSE_PAGE || sample.values.uid !== uid) {
+          return 'stale';
+        }
+
+        await clearCloseBit();
+        if (signal.aborted || releasedIds.has(id)) return 'stale';
+        const hold = { id, uid };
+        closeHold = hold;
+        renewCloseHold();
+        await writeBit(CLOSE_BIT, HIGH);
+        return closeHold === hold ? 'written' : 'stale';
       });
     },
     close() {

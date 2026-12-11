@@ -27,6 +27,25 @@ app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, r
   if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
   return response.json(result);
 });
+app.post('/api/kiosk/close', express.json({ limit: '1kb' }), async (request, response) => {
+  const { action, id, uid } = request.body ?? {};
+  if (!['press', 'hold', 'release'].includes(action)
+      || typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)
+      || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)) {
+    return response.status(400).json({ message: 'Invalid close command' });
+  }
+
+  if (action === 'press') {
+    response.once('close', () => {
+      if (!response.writableEnded) void plc.controlClose({ action: 'release', id, uid });
+    });
+  }
+
+  const result = await plc.controlClose({ action, id, uid });
+  if (result === 'stale') return response.status(409).json({ message: 'Close command is no longer current' });
+  if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
+  return response.json({ written: true });
+});
 app.use('/api/kiosk', (error, _request, response, _next) => {
   if (error.type === 'entity.parse.failed') {
     return response.status(400).json({ written: false, message: 'Invalid JSON' });
