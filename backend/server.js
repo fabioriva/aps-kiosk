@@ -3,19 +3,19 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { readConfig } from './config.js';
 import { startPlc } from './plc.js';
+import { createTagRouter } from './tag.js';
 
 const config = readConfig();
 const app = express();
 app.disable('x-powered-by');
+const server = app.listen(config.port, '127.0.0.1');
+await once(server, 'listening');
+const plc = startPlc(config);
 app.get('/api/kiosk/state', (_request, response) => {
   response.set('Cache-Control', 'no-store').json(plc.getState());
 });
+app.use('/api/kiosk', createTagRouter(plc));
 app.use(express.static(fileURLToPath(new URL('../frontend/dist/', import.meta.url))));
-
-const server = app.listen(config.port, '127.0.0.1');
-const listening = once(server, 'listening');
-await listening;
-const plc = startPlc(config);
 console.log(`APS Kiosk su http://127.0.0.1:${config.port}`);
 
 async function stop() {

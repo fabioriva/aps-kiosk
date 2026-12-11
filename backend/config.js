@@ -10,6 +10,15 @@ function integer(name, min, max, fallback) {
   return value;
 }
 
+function optionalOffset(name, size) {
+  return process.env[name]?.trim() ? integer(name, 0, 2 ** 21 - size) : undefined;
+}
+
+function overlaps(first, firstSize, second, secondSize) {
+  return first !== undefined && second !== undefined
+    && first < second + secondSize && second < first + firstSize;
+}
+
 export function readConfig() {
   try {
     loadEnvFile();
@@ -21,6 +30,14 @@ export function readConfig() {
   if (!isIPv4(ip ?? '')) throw new Error('Imposta IP con l’indirizzo IPv4 del PLC in .env');
 
   const amount = integer('DB_AMOUNT', 20, 2 ** 21, 20);
+  const uidOffset = optionalOffset('OFFSET_UID', 8);
+  const dataOffset = optionalOffset('OFFSET_DATA', 4);
+  const bitsOffset = optionalOffset('OFFSET_BITS', 2);
+  if (overlaps(uidOffset, 8, dataOffset, 4)
+      || overlaps(bitsOffset, 2, uidOffset, 8) || overlaps(bitsOffset, 2, dataOffset, 4)) {
+    throw new Error('Le aree PLC di OFFSET_UID, OFFSET_DATA e OFFSET_BITS si sovrappongono');
+  }
+
   return {
     ip,
     port: integer('PORT', 1, 65535, 9999),
@@ -29,6 +46,9 @@ export function readConfig() {
     db: integer('DB_NR', 0, 65535),
     offset: integer('DB_START', 0, 2 ** 21 - amount),
     amount,
+    uidOffset,
+    dataOffset,
+    bitsOffset,
     pollMs: integer('POLL', 1, 2 ** 31 - 1, 200),
   };
 }
