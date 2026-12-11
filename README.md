@@ -16,6 +16,16 @@ npm run dev
 Apri `http://127.0.0.1:5173`. Per la build locale esegui `npm run build`
 e `npm start`, poi apri `http://127.0.0.1:9999`.
 
+## Video di presentazione
+
+Con il PLC online sulla pagina 1, il kiosk riproduce `sotefin.mp4` in loop
+e senza audio, con l’invito a presentare la tessera.
+
+Copia il video in `frontend/public/sotefin.mp4` prima di eseguire
+`npm run build` sul sistema che prepara la build. In sviluppo Vite lo
+serve direttamente. Il file è escluso da Git. Se manca o non è riproducibile,
+la pagina mostra comunque l’invito a presentare la tessera.
+
 ## RFID
 
 Se il lettore usa `localhost:3000`, imposta `PORT=3000` e punta Chromium

@@ -5,6 +5,7 @@
   import PinPad from './PinPad.svelte';
   import Outcome from './Outcome.svelte';
   import NetworkStatus from './NetworkStatus.svelte';
+  import Presentation from './Presentation.svelte';
 
   const pages = {
     12: 'writeTag',
@@ -67,7 +68,9 @@
     <h1>APS Kiosk</h1>
     <span role="status" class:online>{text[state.status]}</span>
   </header>
-  {#if online && state.values.page === 7}
+  {#if online && state.values.page === 1}
+    <Presentation prompt={text.swipe} />
+  {:else if online && state.values.page === 7}
     {#key state.values.uid}
       <Confirmation {locale} uid={state.values.uid} step={state.confirmationStep ?? null} />
     {/key}
