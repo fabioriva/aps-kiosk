@@ -1,0 +1,134 @@
+<script>
+  import { onMount } from 'svelte';
+
+  const pages = {
+    2: 'close', 3: 'pin', 4: 'error', 5: 'success',
+    7: 'confirm', 11: 'network', 12: 'writeTag',
+  };
+  const messages = {
+    it: {
+      waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
+      http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
+      close: 'Chiusura', pin: 'Richiesta PIN', error: 'Errore', success: 'Operazione riuscita',
+      confirm: 'Richiesta di conferma', network: 'Configurazione di rete', writeTag: 'Scrittura tessera',
+      page: 'Pagina PLC', card: 'Tessera',
+    },
+    en: {
+      waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
+      http: 'Local server unreachable', swipe: 'Present your card',
+      close: 'Close', pin: 'PIN requested', error: 'Error', success: 'Operation successful',
+      confirm: 'Confirmation requested', network: 'Network configuration', writeTag: 'Write tag',
+      page: 'PLC page', card: 'Card',
+    },
+  };
+  let state = $state({ status: 'waiting', values: null });
+  let locale = $state('it');
+  let text = $derived(messages[locale]);
+  let online = $derived(state.status === 'online');
+
+  $effect(() => {
+    document.documentElement.lang = locale;
+  });
+
+  onMount(() => {
+    const controller = new AbortController();
+    let timer;
+
+    async function poll() {
+      try {
+        const response = await fetch('/api/kiosk/state', {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2500)]),
+        });
+        if (!response.ok) throw new Error('HTTP');
+        const next = await response.json();
+        if (controller.signal.aborted) return;
+        state = next;
+        const lang = next.values?.lang;
+        if (lang === 0 || lang === 1) locale = lang === 0 ? 'en' : 'it';
+      } catch {
+        if (!controller.signal.aborted) state = { ...state, status: 'http' };
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(poll, 200);
+      }
+    }
+
+    poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  });
+</script>
+
+<main>
+  <header>
+    <h1>APS Kiosk</h1>
+    <span role="status" class:online>{text[state.status]}</span>
+  </header>
+  <h2>{online ? text[pages[state.values.page] ?? 'swipe'] : text[state.status]}</h2>
+  {#if online}
+    <dl>
+      <div><dt>{text.page}</dt><dd>{state.values.page}</dd></div>
+      <div><dt>{text.card}</dt><dd>{state.values.card}</dd></div>
+      <div><dt>UID</dt><dd>{state.values.uid}</dd></div>
+    </dl>
+  {/if}
+</main>
+
+<style>
+  :global(body) {
+    margin: 0;
+    background: #111820;
+    color: #f0f5fa;
+    font-family: system-ui, sans-serif;
+  }
+
+  main {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    box-sizing: border-box;
+    min-height: 100dvh;
+    padding: clamp(1rem, 4vw, 4rem);
+  }
+
+  header,
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem 2rem;
+  }
+
+  h1, h2, dd {
+    margin: 0;
+  }
+
+  header span {
+    color: #ffca89;
+  }
+
+  header .online {
+    color: #87e9b7;
+  }
+
+  h2 {
+    align-self: center;
+    font-size: clamp(2rem, 7vw, 7rem);
+    text-align: center;
+  }
+
+  dl {
+    justify-content: center;
+    text-align: center;
+  }
+
+  dt {
+    color: #b7c6d4;
+  }
+
+  dd {
+    font-size: clamp(1rem, 3vw, 2rem);
+    font-variant-numeric: tabular-nums;
+  }
+</style>
