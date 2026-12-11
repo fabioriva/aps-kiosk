@@ -8,6 +8,9 @@ const CONFIRM_PULSE_MS = 100;
 const CLOSE_PAGE = 2;
 const CLOSE_BIT = 8;
 const CLOSE_LEASE_MS = 400;
+const PIN_PAGE = 3;
+const PIN_LENGTH = 3;
+const KEY_PHASE_MS = 100;
 const HIGH = Buffer.of(1);
 const LOW = Buffer.of(0);
 
@@ -34,6 +37,8 @@ export function startPlc(config) {
   let queue = Promise.resolve();
   let pendingCommands = 0;
   let confirmationStep = null;
+  let pinStep = null;
+  let keyReleasePending = config.keyOffset !== undefined;
   let closeHold = null;
   let closeTimer;
   let closeReleasePending = config.bitsOffset !== undefined;
@@ -72,6 +77,11 @@ export function startPlc(config) {
     } else if (previous && (previous.page !== CONFIRM_PAGE || previous.uid !== values.uid)) {
       confirmationStep = 0;
     }
+    if (values.page !== PIN_PAGE) {
+      pinStep = null;
+    } else if (previous && (previous.page !== PIN_PAGE || previous.uid !== values.uid)) {
+      pinStep = 0;
+    }
     sample = { values, time: performance.now(), lastSuccessAt: new Date().toISOString() };
     if (closeHold && (values.page !== CLOSE_PAGE || values.uid !== closeHold.uid)) stopCloseHold();
   }
@@ -97,6 +107,12 @@ export function startPlc(config) {
     if (!closeReleasePending) return;
     await writeBit(CLOSE_BIT, LOW);
     closeReleasePending = false;
+  }
+
+  async function releaseKey(digit = 0) {
+    if (!keyReleasePending) return;
+    await client.dbWrite(config.db, config.keyOffset, Buffer.of(digit));
+    keyReleasePending = false;
   }
 
   function queueCloseRelease() {
@@ -147,6 +163,7 @@ export function startPlc(config) {
       if (failed || !client.connected) await client.connectTo(config.ip, config.rack, config.slot);
       if (closeHold && performance.now() >= closeHold.expiresAt) stopCloseHold();
       await clearCloseBit();
+      await releaseKey();
       if (config.bitsOffset !== undefined) {
         await writeBit(0, HIGH);
       }
@@ -172,6 +189,7 @@ export function startPlc(config) {
       if (client.connected) {
         try {
           await clearCloseBit();
+          await releaseKey();
         } finally {
           await client.disconnect();
         }
@@ -188,6 +206,7 @@ export function startPlc(config) {
         values: sample?.values ?? null,
         lastSuccessAt: sample?.lastSuccessAt ?? null,
         confirmationStep,
+        pinStep,
       };
     },
     async writeTag(uid, data) {
@@ -268,6 +287,36 @@ export function startPlc(config) {
         renewCloseHold();
         await writeBit(CLOSE_BIT, HIGH);
         return closeHold === hold ? 'written' : 'stale';
+      });
+    },
+    async pressKey({ key, step, uid, cancelled }) {
+      if (config.keyOffset === undefined) return 'unavailable';
+
+      return command(async () => {
+        if (cancelled()) return 'stale';
+        await readState();
+        if (signal.aborted || cancelled() || sample.values.page !== PIN_PAGE || sample.values.uid !== uid
+            || pinStep === null || step !== pinStep || pinStep >= PIN_LENGTH) {
+          return 'stale';
+        }
+
+        const digit = Number.parseInt(key, 16);
+        try {
+          keyReleasePending = true;
+          try {
+            await client.dbWrite(config.db, config.keyOffset, Buffer.of(0x10 | digit));
+            await delay(KEY_PHASE_MS);
+          } finally {
+            await releaseKey(digit);
+          }
+          // Leave time for the PLC to see the low phase before the next key.
+          await delay(KEY_PHASE_MS);
+        } catch (error) {
+          pinStep = null;
+          throw error;
+        }
+        pinStep++;
+        return { pinStep };
       });
     },
     close() {

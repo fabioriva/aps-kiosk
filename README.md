@@ -50,6 +50,13 @@ cambio pagina o dopo 400 ms senza rinnovo. Se perde la comunicazione PLC,
 azzera il bit prima di riprendere il watchdog. Il passaggio al PIN è deciso
 dal PLC.
 
+## Tastierino PIN
+
+Alla pagina PLC 3, il kiosk mostra un tastierino esadecimale e tre indicatori
+mascherati. Configura in `.env` l’offset in byte di `R.KEY` (`OFFSET_KEY=54`
+per il DB del kiosk usato finora). La rotta `POST /api/kiosk/key` invia ogni
+tasto come pressione e rilascio. Il PLC valida il PIN e decide l’esito.
+
 ## Avvio sulla Pi con PM2
 
 Tieni `aps-kiosk` e `aps-kiosk-rfid` nella stessa directory padre. Compila il

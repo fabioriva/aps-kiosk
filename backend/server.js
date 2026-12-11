@@ -46,6 +46,19 @@ app.post('/api/kiosk/close', express.json({ limit: '1kb' }), async (request, res
   if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
   return response.json({ written: true });
 });
+app.post('/api/kiosk/key', express.json({ limit: '1kb' }), async (request, response) => {
+  const { key, step, uid } = request.body ?? {};
+  if (typeof key !== 'string' || !/^[0-9A-F]$/i.test(key)
+      || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)
+      || !Number.isInteger(step) || step < 0 || step > 2) {
+    return response.status(400).json({ message: 'Invalid key command' });
+  }
+
+  const result = await plc.pressKey({ key, step, uid, cancelled: () => response.destroyed });
+  if (result === 'stale') return response.status(409).json({ message: 'Key command is no longer current' });
+  if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
+  return response.json(result);
+});
 app.use('/api/kiosk', (error, _request, response, _next) => {
   if (error.type === 'entity.parse.failed') {
     return response.status(400).json({ written: false, message: 'Invalid JSON' });

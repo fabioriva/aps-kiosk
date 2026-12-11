@@ -33,9 +33,12 @@ export function readConfig() {
   const uidOffset = optionalOffset('OFFSET_UID', 8);
   const dataOffset = optionalOffset('OFFSET_DATA', 4);
   const bitsOffset = optionalOffset('OFFSET_BITS', 2);
+  const keyOffset = optionalOffset('OFFSET_KEY', 1);
   if (overlaps(uidOffset, 8, dataOffset, 4)
-      || overlaps(bitsOffset, 2, uidOffset, 8) || overlaps(bitsOffset, 2, dataOffset, 4)) {
-    throw new Error('Le aree PLC di OFFSET_UID, OFFSET_DATA e OFFSET_BITS si sovrappongono');
+      || overlaps(bitsOffset, 2, uidOffset, 8) || overlaps(bitsOffset, 2, dataOffset, 4)
+      || overlaps(keyOffset, 1, uidOffset, 8) || overlaps(keyOffset, 1, dataOffset, 4)
+      || overlaps(keyOffset, 1, bitsOffset, 2)) {
+    throw new Error('Le aree PLC di OFFSET_UID, OFFSET_DATA, OFFSET_BITS e OFFSET_KEY si sovrappongono');
   }
 
   return {
@@ -49,6 +52,7 @@ export function readConfig() {
     uidOffset,
     dataOffset,
     bitsOffset,
+    keyOffset,
     pollMs: integer('POLL', 1, 2 ** 31 - 1, 200),
   };
 }
