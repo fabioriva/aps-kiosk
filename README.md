@@ -33,6 +33,14 @@ Per il collaudo usa una tessera di prova e verifica il cambio di stato sulla
 pagina. La risposta HTTP conferma la scrittura, mentre l’esito dell’accesso
 arriva dallo stato PLC.
 
+## Conferma di uscita
+
+Alla pagina PLC 7, il kiosk presenta le tre domande di conferma. Il backend
+invia una pressione e un rilascio sul bit 7 per Sì e sul bit 6 per No,
+a partire da `OFFSET_BITS`. Dopo la terza risposta attende il cambio pagina
+del PLC. Se la sequenza in corso è incerta, il kiosk permette di annullarla e
+ripartire con una nuova lettura della tessera.
+
 ## Avvio sulla Pi con PM2
 
 Tieni `aps-kiosk` e `aps-kiosk-rfid` nella stessa directory padre. Compila il

@@ -1,23 +1,24 @@
 <script>
   import { onMount } from 'svelte';
+  import Confirmation from './Confirmation.svelte';
 
   const pages = {
     2: 'close', 3: 'pin', 4: 'error', 5: 'success',
-    7: 'confirm', 11: 'network', 12: 'writeTag',
+    11: 'network', 12: 'writeTag',
   };
   const messages = {
     it: {
       waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
       http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
       close: 'Chiusura', pin: 'Richiesta PIN', error: 'Errore', success: 'Operazione riuscita',
-      confirm: 'Richiesta di conferma', network: 'Configurazione di rete', writeTag: 'Scrittura tessera',
+      network: 'Configurazione di rete', writeTag: 'Scrittura tessera',
       page: 'Pagina PLC', card: 'Tessera',
     },
     en: {
       waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
       http: 'Local server unreachable', swipe: 'Present your card',
       close: 'Close', pin: 'PIN requested', error: 'Error', success: 'Operation successful',
-      confirm: 'Confirmation requested', network: 'Network configuration', writeTag: 'Write tag',
+      network: 'Network configuration', writeTag: 'Write tag',
       page: 'PLC page', card: 'Card',
     },
   };
@@ -65,7 +66,13 @@
     <h1>APS Kiosk</h1>
     <span role="status" class:online>{text[state.status]}</span>
   </header>
-  <h2>{online ? text[pages[state.values.page] ?? 'swipe'] : text[state.status]}</h2>
+  {#if online && state.values.page === 7}
+    {#key state.values.uid}
+      <Confirmation {locale} uid={state.values.uid} step={state.confirmationStep ?? null} />
+    {/key}
+  {:else}
+    <h2>{online ? text[pages[state.values.page] ?? 'swipe'] : text[state.status]}</h2>
+  {/if}
   {#if online}
     <dl>
       <div><dt>{text.page}</dt><dd>{state.values.page}</dd></div>

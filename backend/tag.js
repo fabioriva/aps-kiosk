@@ -31,16 +31,5 @@ export function createTagRouter(plc) {
     return response.json({ uid, data, written: true });
   });
 
-  router.use((error, _request, response, _next) => {
-    if (error.type === 'entity.parse.failed') {
-      return response.status(400).json({ written: false, message: 'Invalid JSON' });
-    }
-    if (error.type === 'entity.too.large') {
-      return response.status(413).json({ written: false, message: 'JSON payload too large' });
-    }
-    console.error(`RFID: ${error.message}`);
-    return response.status(500).json({ written: false, message: 'Internal server error' });
-  });
-
   return router;
 }

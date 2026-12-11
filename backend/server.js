@@ -15,6 +15,28 @@ app.get('/api/kiosk/state', (_request, response) => {
   response.set('Cache-Control', 'no-store').json(plc.getState());
 });
 app.use('/api/kiosk', createTagRouter(plc));
+app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {
+  const { answer, step, uid } = request.body ?? {};
+  if (typeof answer !== 'boolean' || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)
+      || (answer && (!Number.isInteger(step) || step < 0 || step > 2))) {
+    return response.status(400).json({ message: 'Invalid confirmation' });
+  }
+
+  const result = await plc.answerConfirmation({ answer, step, uid });
+  if (result === 'stale') return response.status(409).json({ message: 'Confirmation is no longer current' });
+  if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
+  return response.json(result);
+});
+app.use('/api/kiosk', (error, _request, response, _next) => {
+  if (error.type === 'entity.parse.failed') {
+    return response.status(400).json({ written: false, message: 'Invalid JSON' });
+  }
+  if (error.type === 'entity.too.large') {
+    return response.status(413).json({ written: false, message: 'JSON payload too large' });
+  }
+  console.error(`Kiosk API: ${error.message}`);
+  return response.status(500).json({ written: false, message: 'Internal server error' });
+});
 app.use(express.static(fileURLToPath(new URL('../frontend/dist/', import.meta.url))));
 console.log(`APS Kiosk su http://127.0.0.1:${config.port}`);
 
