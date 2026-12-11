@@ -3,23 +3,21 @@
   import Confirmation from './Confirmation.svelte';
   import CloseGate from './CloseGate.svelte';
   import PinPad from './PinPad.svelte';
+  import Outcome from './Outcome.svelte';
 
   const pages = {
-    4: 'error', 5: 'success',
     11: 'network', 12: 'writeTag',
   };
   const messages = {
     it: {
       waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
       http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
-      error: 'Errore', success: 'Operazione riuscita',
       network: 'Configurazione di rete', writeTag: 'Scrittura tessera',
       page: 'Pagina PLC', card: 'Tessera',
     },
     en: {
       waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
       http: 'Local server unreachable', swipe: 'Present your card',
-      error: 'Error', success: 'Operation successful',
       network: 'Network configuration', writeTag: 'Write tag',
       page: 'PLC page', card: 'Card',
     },
@@ -80,6 +78,9 @@
     {#key state.values.uid}
       <PinPad {locale} uid={state.values.uid} step={state.pinStep ?? null} />
     {/key}
+  {:else if online && (state.values.page === 4 || state.values.page === 5)}
+    <Outcome {locale} page={state.values.page} errorMesg={state.values.errorMesg}
+      successMesg={state.values.successMesg} card={state.values.card} />
   {:else}
     <h2>{online ? text[pages[state.values.page] ?? 'swipe'] : text[state.status]}</h2>
   {/if}

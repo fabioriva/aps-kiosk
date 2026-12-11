@@ -57,6 +57,13 @@ mascherati. Configura in `.env` l’offset in byte di `R.KEY` (`OFFSET_KEY=54`
 per il DB del kiosk usato finora). La rotta `POST /api/kiosk/key` invia ogni
 tasto come pressione e rilascio. Il PLC valida il PIN e decide l’esito.
 
+## Esito dell’operazione
+
+Le pagine PLC 4 e 5 mostrano rispettivamente il messaggio associato
+a `errorMesg` o `successMesg` nella lingua del kiosk. Per i codici sconosciuti
+la pagina 4 mostra un errore generico e la pagina 5 indica che l’esito
+non è disponibile. Il PLC decide il ritorno alla schermata di attesa.
+
 ## Avvio sulla Pi con PM2
 
 Tieni `aps-kiosk` e `aps-kiosk-rfid` nella stessa directory padre. Compila il
