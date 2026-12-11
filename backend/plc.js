@@ -36,8 +36,7 @@ export function startPlc(config) {
   let failed = false;
   let queue = Promise.resolve();
   let pendingCommands = 0;
-  let confirmationStep = null;
-  let pinStep = null;
+  let pageStep = null;
   let keyReleasePending = config.keyOffset !== undefined;
   let closeHold = null;
   let closeTimer;
@@ -72,18 +71,16 @@ export function startPlc(config) {
     const buffer = await client.dbRead(config.db, config.offset, config.amount);
     const values = decodeState(buffer);
     const previous = sample?.values;
-    if (values.page !== CONFIRM_PAGE) {
-      confirmationStep = null;
-    } else if (previous && (previous.page !== CONFIRM_PAGE || previous.uid !== values.uid)) {
-      confirmationStep = 0;
-    }
-    if (values.page !== PIN_PAGE) {
-      pinStep = null;
-    } else if (previous && (previous.page !== PIN_PAGE || previous.uid !== values.uid)) {
-      pinStep = 0;
+    if (values.page !== previous?.page || values.uid !== previous?.uid) {
+      pageStep = previous && (values.page === CONFIRM_PAGE || values.page === PIN_PAGE) ? 0 : null;
     }
     sample = { values, time: performance.now(), lastSuccessAt: new Date().toISOString() };
     if (closeHold && (values.page !== CLOSE_PAGE || values.uid !== closeHold.uid)) stopCloseHold();
+  }
+
+  async function isCurrentPage(page, uid) {
+    await readState();
+    return sample.values.page === page && sample.values.uid === uid;
   }
 
   function writeBit(bit, value) {
@@ -116,15 +113,12 @@ export function startPlc(config) {
   }
 
   function queueCloseRelease() {
-    return enqueue(async () => {
+    return enqueue(() => {
       if (!client.connected) return 'unavailable';
-      try {
+      return executeCommand(async () => {
         await clearCloseBit();
         return 'written';
-      } catch (error) {
-        await fail(error);
-        return 'unavailable';
-      }
+      });
     });
   }
 
@@ -137,6 +131,15 @@ export function startPlc(config) {
     }, CLOSE_LEASE_MS);
   }
 
+  async function executeCommand(operation) {
+    try {
+      return await operation();
+    } catch (error) {
+      await fail(error);
+      return 'unavailable';
+    }
+  }
+
   async function command(operation) {
     if (signal.aborted || status() !== 'online' || pendingCommands >= MAX_PENDING_COMMANDS) {
       return 'unavailable';
@@ -144,14 +147,9 @@ export function startPlc(config) {
 
     pendingCommands++;
     try {
-      return await enqueue(async () => {
+      return await enqueue(() => {
         if (signal.aborted || status() !== 'online' || !client.connected) return 'unavailable';
-        try {
-          return await operation();
-        } catch (error) {
-          await fail(error);
-          return 'unavailable';
-        }
+        return executeCommand(operation);
       });
     } finally {
       pendingCommands--;
@@ -201,12 +199,13 @@ export function startPlc(config) {
 
   return {
     getState() {
+      const values = sample?.values ?? null;
       return {
         status: status(),
-        values: sample?.values ?? null,
+        values,
         lastSuccessAt: sample?.lastSuccessAt ?? null,
-        confirmationStep,
-        pinStep,
+        confirmationStep: values?.page === CONFIRM_PAGE ? pageStep : null,
+        pinStep: values?.page === PIN_PAGE ? pageStep : null,
       };
     },
     async writeTag(uid, data) {
@@ -227,15 +226,13 @@ export function startPlc(config) {
       if (config.bitsOffset === undefined) return 'unavailable';
 
       return command(async () => {
-        await readState();
-        if (sample.values.page !== CONFIRM_PAGE || sample.values.uid !== uid
-            || confirmationStep === CONFIRMATIONS
-            || (answer && (confirmationStep === null || step !== confirmationStep))) {
+        if (!await isCurrentPage(CONFIRM_PAGE, uid) || pageStep === CONFIRMATIONS
+            || (answer && (pageStep === null || step !== pageStep))) {
           return 'stale';
         }
 
         const bit = answer ? 7 : 6;
-        const nextStep = answer ? confirmationStep + 1 : CONFIRMATIONS;
+        const nextStep = answer ? pageStep + 1 : CONFIRMATIONS;
         try {
           try {
             await writeBit(bit, HIGH);
@@ -245,11 +242,11 @@ export function startPlc(config) {
           }
         } catch (error) {
           // The PLC may have counted the pulse even if its response was lost.
-          confirmationStep = null;
+          pageStep = null;
           throw error;
         }
-        confirmationStep = nextStep;
-        return { confirmationStep };
+        pageStep = nextStep;
+        return { confirmationStep: pageStep };
       });
     },
     async controlClose({ action, id, uid }) {
@@ -274,9 +271,8 @@ export function startPlc(config) {
 
       return command(async () => {
         if (closeHold || releasedIds.has(id)) return 'stale';
-        await readState();
-        if (signal.aborted || releasedIds.has(id)
-            || sample.values.page !== CLOSE_PAGE || sample.values.uid !== uid) {
+        const current = await isCurrentPage(CLOSE_PAGE, uid);
+        if (signal.aborted || releasedIds.has(id) || !current) {
           return 'stale';
         }
 
@@ -294,9 +290,9 @@ export function startPlc(config) {
 
       return command(async () => {
         if (cancelled()) return 'stale';
-        await readState();
-        if (signal.aborted || cancelled() || sample.values.page !== PIN_PAGE || sample.values.uid !== uid
-            || pinStep === null || step !== pinStep || pinStep >= PIN_LENGTH) {
+        const current = await isCurrentPage(PIN_PAGE, uid);
+        if (signal.aborted || cancelled() || !current
+            || pageStep === null || step !== pageStep || pageStep >= PIN_LENGTH) {
           return 'stale';
         }
 
@@ -312,11 +308,11 @@ export function startPlc(config) {
           // Leave time for the PLC to see the low phase before the next key.
           await delay(KEY_PHASE_MS);
         } catch (error) {
-          pinStep = null;
+          pageStep = null;
           throw error;
         }
-        pinStep++;
-        return { pinStep };
+        pageStep++;
+        return { pinStep: pageStep };
       });
     },
     close() {
