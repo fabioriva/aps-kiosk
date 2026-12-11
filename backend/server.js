@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { readConfig } from './config.js';
+import { readNetwork } from './network.js';
 import { startPlc } from './plc.js';
 import { createTagRouter } from './tag.js';
 
@@ -13,6 +14,21 @@ await once(server, 'listening');
 const plc = startPlc(config);
 app.get('/api/kiosk/state', (_request, response) => {
   response.set('Cache-Control', 'no-store').json(plc.getState());
+});
+app.get('/api/kiosk/network', async (_request, response) => {
+  response.set('Cache-Control', 'no-store');
+  const state = plc.getState();
+  if (state.status !== 'online' || state.values?.page !== 11) {
+    return response.status(409).json({ message: 'Network page is not active' });
+  }
+
+  try {
+    const network = await readNetwork(config.networkInterface);
+    return response.json(network);
+  } catch (error) {
+    console.warn(`NetworkManager: ${error.message}`);
+    return response.status(503).json({ message: 'Network configuration unavailable' });
+  }
 });
 app.use('/api/kiosk', createTagRouter(plc));
 app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {

@@ -64,6 +64,18 @@ a `errorMesg` o `successMesg` nella lingua del kiosk. Per i codici sconosciuti
 la pagina 4 mostra un errore generico e la pagina 5 indica che l’esito
 non è disponibile. Il PLC decide il ritorno alla schermata di attesa.
 
+## Configurazione di rete
+
+La pagina PLC 11 mostra profilo attivo, indirizzi IPv4 con prefisso CIDR,
+gateway e DNS effettivi letti con `nmcli`. La lettura è disponibile quando
+il PLC è online e seleziona la pagina 11. Il comando usa NetworkManager,
+senza privilegi amministrativi.
+
+L’interfaccia predefinita è `eth0`. Se sulla Pi ha un altro nome, imposta
+`NETWORK_INTERFACE` in `.env` e riavvia il backend. Per confrontare i valori
+sulla Pi, esegui `nmcli -f GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show eth0`
+usando il nome dell’interfaccia configurata.
+
 ## Avvio sulla Pi con PM2
 
 Per nascondere il puntatore sul touchscreen, aggiungi `?kiosk=1` all’URL di

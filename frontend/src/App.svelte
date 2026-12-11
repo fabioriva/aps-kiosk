@@ -4,21 +4,22 @@
   import CloseGate from './CloseGate.svelte';
   import PinPad from './PinPad.svelte';
   import Outcome from './Outcome.svelte';
+  import NetworkStatus from './NetworkStatus.svelte';
 
   const pages = {
-    11: 'network', 12: 'writeTag',
+    12: 'writeTag',
   };
   const messages = {
     it: {
       waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
       http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
-      network: 'Configurazione di rete', writeTag: 'Scrittura tessera',
+      writeTag: 'Scrittura tessera',
       page: 'Pagina PLC', card: 'Tessera',
     },
     en: {
       waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
       http: 'Local server unreachable', swipe: 'Present your card',
-      network: 'Network configuration', writeTag: 'Write tag',
+      writeTag: 'Write tag',
       page: 'PLC page', card: 'Card',
     },
   };
@@ -81,6 +82,8 @@
   {:else if online && (state.values.page === 4 || state.values.page === 5)}
     <Outcome {locale} page={state.values.page} errorMesg={state.values.errorMesg}
       successMesg={state.values.successMesg} card={state.values.card} />
+  {:else if online && state.values.page === 11}
+    <NetworkStatus {locale} />
   {:else}
     <h2>{online ? text[pages[state.values.page] ?? 'swipe'] : text[state.status]}</h2>
   {/if}

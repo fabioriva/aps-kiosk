@@ -41,8 +41,14 @@ export function readConfig() {
     throw new Error('Le aree PLC di OFFSET_UID, OFFSET_DATA, OFFSET_BITS e OFFSET_KEY si sovrappongono');
   }
 
+  const networkInterface = process.env.NETWORK_INTERFACE?.trim() || 'eth0';
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}$/.test(networkInterface)) {
+    throw new Error('NETWORK_INTERFACE deve indicare un’interfaccia di rete valida');
+  }
+
   return {
     ip,
+    networkInterface,
     port: integer('PORT', 1, 65535, 9999),
     rack: integer('RACK', 0, 7),
     slot: integer('SLOT', 0, 31),
