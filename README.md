@@ -66,6 +66,10 @@ non è disponibile. Il PLC decide il ritorno alla schermata di attesa.
 
 ## Avvio sulla Pi con PM2
 
+Per nascondere il puntatore sul touchscreen, aggiungi `?kiosk=1` all’URL di
+Chromium, per esempio `http://127.0.0.1:9999/?kiosk=1`, usando la porta
+effettiva del kiosk.
+
 Tieni `aps-kiosk` e `aps-kiosk-rfid` nella stessa directory padre. Compila il
 frontend con `npm ci && npm run build` e il lettore con `make` nella rispettiva
 repo. In `aps-kiosk/.env` usa la porta del lettore compilato (`9999` nel

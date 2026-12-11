@@ -94,6 +94,11 @@
 </main>
 
 <style>
+  :global(html.kiosk),
+  :global(html.kiosk *) {
+    cursor: none;
+  }
+
   :global(body) {
     margin: 0;
     background: #111820;
