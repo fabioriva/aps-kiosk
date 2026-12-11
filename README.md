@@ -76,6 +76,37 @@ L’interfaccia predefinita è `eth0`. Se sulla Pi ha un altro nome, imposta
 sulla Pi, esegui `nmcli -f GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show eth0`
 usando il nome dell’interfaccia configurata.
 
+### Modifica dalla pagina 11
+
+Per abilitare **Modifica**, imposta `NETWORK_EDIT=1` in `.env` e riavvia
+`aps-kiosk`. La pagina permette di scegliere DHCP o IPv4 manuale. Inserisci
+indirizzi manuali con il prefisso CIDR, per esempio `192.168.20.10/24`.
+Separa più indirizzi o DNS con una virgola. In modalità DHCP, con il campo
+DNS vuoto la Pi usa i DNS ricevuti dal server DHCP.
+
+NetworkManager applica una configurazione temporanea al profilo Ethernet
+attivo. Il backend la salva su disco dopo una nuova lettura dal PLC.
+In caso di errore chiede a NetworkManager di ripristinare il checkpoint,
+che scade dopo 45 secondi e protegge anche da un arresto del backend.
+
+Il processo PM2 usa `nmcli` e `busctl` come utente normale. Verifica i
+permessi eseguendo `nmcli general permissions` con l’utente di PM2. Se le
+azioni qui sotto non risultano `yes`, crea il file
+`/etc/polkit-1/rules.d/49-aps-kiosk-network.rules` con `sudoedit` sulla Pi.
+Sostituisci `admin` se PM2 usa un altro utente. La regola concede queste
+azioni NetworkManager all’intero account Linux indicato.
+
+```js
+polkit.addRule(function (action, subject) {
+  if (subject.user === "admin" &&
+      (action.id === "org.freedesktop.NetworkManager.network-control" ||
+       action.id === "org.freedesktop.NetworkManager.settings.modify.system" ||
+       action.id === "org.freedesktop.NetworkManager.checkpoint-rollback")) {
+    return polkit.Result.YES;
+  }
+});
+```
+
 ## Avvio sulla Pi con PM2
 
 Per nascondere il puntatore sul touchscreen, aggiungi `?kiosk=1` all’URL di

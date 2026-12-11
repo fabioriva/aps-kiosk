@@ -198,6 +198,9 @@ export function startPlc(config) {
   const running = run();
 
   return {
+    lastReadTime() {
+      return sample?.time ?? -Infinity;
+    },
     getState() {
       const values = sample?.values ?? null;
       return {

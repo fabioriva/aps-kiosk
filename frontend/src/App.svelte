@@ -82,8 +82,8 @@
   {:else if online && (state.values.page === 4 || state.values.page === 5)}
     <Outcome {locale} page={state.values.page} errorMesg={state.values.errorMesg}
       successMesg={state.values.successMesg} card={state.values.card} />
-  {:else if online && state.values.page === 11}
-    <NetworkStatus {locale} />
+  {:else if state.values?.page === 11}
+    <NetworkStatus {locale} active={online} />
   {:else}
     <h2>{online ? text[pages[state.values.page] ?? 'swipe'] : text[state.status]}</h2>
   {/if}

@@ -49,6 +49,7 @@ export function readConfig() {
   return {
     ip,
     networkInterface,
+    networkEdit: process.env.NETWORK_EDIT === '1',
     port: integer('PORT', 1, 65535, 9999),
     rack: integer('RACK', 0, 7),
     slot: integer('SLOT', 0, 31),
