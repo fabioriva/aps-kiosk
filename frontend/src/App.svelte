@@ -6,11 +6,13 @@
   import Outcome from './Outcome.svelte';
   import NetworkStatus from './NetworkStatus.svelte';
   import Presentation from './Presentation.svelte';
+  import italianFlag from './assets/flag-it.png';
+  import britishFlag from './assets/flag-gb.png';
 
   const NETWORK_HOLD_MS = 3000;
   const languages = [
-    { code: 'it', name: 'Italiano', flag: '🇮🇹' },
-    { code: 'en', name: 'English', flag: '🇬🇧' },
+    { code: 'it', name: 'Italiano', flag: italianFlag },
+    { code: 'en', name: 'English', flag: britishFlag },
   ];
 
   const pages = {
@@ -118,7 +120,7 @@
         {#each languages as { code, name, flag } (code)}
           <button type="button" lang={code} aria-label={name} aria-pressed={locale === code}
             onclick={() => locale = code}>
-            <span aria-hidden="true">{flag}</span>
+            <img src={flag} alt="" width="26" height="18" />
             {code.toUpperCase()}
           </button>
         {/each}
@@ -230,6 +232,10 @@
     color: inherit;
     font: inherit;
     touch-action: manipulation;
+  }
+
+  .languages img {
+    object-fit: contain;
   }
 
   .languages button[aria-pressed='true'] {
