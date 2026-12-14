@@ -97,9 +97,23 @@ export function parseNetworkSettings(body) {
   return { uuid, method, addresses: addressList.join(','), gateway: router, dns: dnsList.join(',') };
 }
 
-export async function applyNetwork(interfaceName, profile, settings, lastPlcRead, stillCurrent) {
+export async function tryNetwork(interfaceName, profile, settings, stillCurrent, lastPlcRead) {
   // The checkpoint belongs to NetworkManager and expires even if this process exits.
   const checkpoint = await objectPath(manager('CheckpointCreate', 'aouu', '1', profile.device, '45', '0'));
+  const rollback = async () => {
+    const result = await manager('CheckpointRollback', 'o', checkpoint);
+    if (result.trim() !== `a{su} 1 "${profile.device}" 0`) {
+      throw new Error(`NetworkManager non ha confermato il ripristino: ${result.trim()}`);
+    }
+  };
+  const commit = async () => {
+    if (await activeProfilePath(profile.device) !== profile.path) {
+      throw new Error('Profilo Ethernet cambiato durante la prova');
+    }
+    await bus('call', profile.path, `${NM}.Settings.Connection`, 'Save');
+    await manager('CheckpointDestroy', 'o', checkpoint);
+  };
+
   try {
     if (await activeProfilePath(profile.device) !== profile.path || !stillCurrent()) {
       throw new Error('Profilo Ethernet o pagina PLC cambiati');
@@ -112,21 +126,24 @@ export async function applyNetwork(interfaceName, profile, settings, lastPlcRead
     await command('nmcli', ['--wait', '12', 'connection', 'up', 'uuid', profile.uuid,
       'ifname', interfaceName], 13000);
 
+    if (!lastPlcRead) {
+      const network = await readNetwork(interfaceName);
+      if (!network.addresses.length) throw new Error('Nessun indirizzo IPv4 dopo l’attivazione');
+      await manager('CheckpointAdjustRollbackTimeout', 'ou', checkpoint, '45');
+      return { network, commit, rollback };
+    }
+
     const activated = performance.now();
     while (lastPlcRead() <= activated) {
       if (performance.now() - activated >= 10000) throw new Error('PLC non raggiungibile dopo l’attivazione');
       await delay(200);
     }
 
-    await bus('call', profile.path, `${NM}.Settings.Connection`, 'Save');
-    await manager('CheckpointDestroy', 'o', checkpoint);
+    await commit();
     return true;
   } catch (error) {
     console.warn(`Configurazione Ethernet: ${error.message}`);
-    const result = await manager('CheckpointRollback', 'o', checkpoint);
-    if (result.trim() !== `a{su} 1 "${profile.device}" 0`) {
-      throw new Error(`NetworkManager non ha confermato il ripristino: ${result.trim()}`);
-    }
+    await rollback();
     return false;
   }
 }

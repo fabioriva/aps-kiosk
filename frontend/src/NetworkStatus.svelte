@@ -1,7 +1,7 @@
 <script>
   import { onDestroy, tick, untrack } from 'svelte';
 
-  let { locale, active, onExit } = $props();
+  let { locale, active, onExit, localChange = $bindable(false) } = $props();
   const labels = {
     it: {
       title: 'Configurazione di rete',
@@ -17,6 +17,10 @@
       manual: 'Manuale', cancel: 'Annulla', apply: 'Applica',
       confirm: 'Applicare la configurazione Ethernet?',
       saving: 'Applicazione e verifica del PLC…', saved: 'Configurazione salvata',
+      applying: 'Configurazione Ethernet in corso…',
+      trial: 'Conferma entro {seconds} s per salvare la configurazione.',
+      keep: 'Conferma e salva', restore: 'Ripristina',
+      expired: 'Tempo scaduto. Verifica la configurazione con Aggiorna.',
       invalid: 'Verifica indirizzi IPv4, prefissi e separatori.',
       conflict: 'Profilo o pagina cambiati. Aggiorna la configurazione.',
       restored: 'Configurazione precedente ripristinata da NetworkManager.',
@@ -39,6 +43,10 @@
       manual: 'Manual', cancel: 'Cancel', apply: 'Apply',
       confirm: 'Apply the Ethernet configuration?',
       saving: 'Applying and checking PLC connection…', saved: 'Configuration saved',
+      applying: 'Updating Ethernet configuration…',
+      trial: 'Confirm within {seconds} s to save the configuration.',
+      keep: 'Confirm and save', restore: 'Restore',
+      expired: 'Time expired. Select Refresh to check the configuration.',
       invalid: 'Check IPv4 addresses, prefixes and separators.',
       conflict: 'The profile or page changed. Refresh the configuration.',
       restored: 'NetworkManager restored the previous configuration.',
@@ -55,6 +63,10 @@
   let draft = $state(null);
   let confirming = $state(false);
   let saving = $state(false);
+  let trialId = $state(null);
+  let remaining = $state(0);
+  let countdown;
+  const url = $derived(onExit ? '/api/kiosk/network?view=local' : '/api/kiosk/network');
   let result = $state('');
   let field = $state('addresses');
   let addressInput = $state();
@@ -67,7 +79,6 @@
     loading = true;
     failed = false;
     try {
-      const url = onExit ? '/api/kiosk/network?view=local' : '/api/kiosk/network';
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw new Error('Network configuration unavailable');
       network = await response.json();
@@ -118,13 +129,20 @@
     confirming = false;
     result = '';
     try {
-      const response = await fetch('/api/kiosk/network', {
+      if (onExit) localChange = true;
+      const response = await fetch(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-APS-Network': '1' },
         body: JSON.stringify(draft.method === 'auto' ? { ...draft, addresses: '', gateway: '' } : draft),
         signal: controller.signal,
       });
-      if (response.ok) {
+      if (response.status === 202) {
+        const { id, expiresInMs, network: effective } = await response.json();
+        if (controller.signal.aborted) return;
+        draft = null;
+        network = effective;
+        beginCountdown(id, expiresInMs);
+      } else if (response.ok) {
         draft = null;
         result = 'saved';
         if (active) await refresh();
@@ -135,20 +153,61 @@
       if (!controller.signal.aborted) result = 'saveError';
     } finally {
       saving = false;
+      if (!trialId) localChange = false;
+    }
+  }
+
+  function beginCountdown(id, duration) {
+    trialId = id;
+    const deadline = performance.now() + duration;
+    remaining = Math.ceil(duration / 1000);
+    countdown = setInterval(() => {
+      remaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+      if (remaining === 0) void finishTrial(false);
+    }, 200);
+  }
+
+  async function finishTrial(save) {
+    if (saving || !trialId) return;
+    clearInterval(countdown);
+    saving = true;
+    network = null;
+    try {
+      const response = await fetch(`/api/kiosk/network/trial/${trialId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-APS-Network': '1' },
+        body: JSON.stringify({ save }),
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        result = save ? 'saved' : 'restored';
+      } else {
+        result = { 409: 'expired', 422: 'restored' }[response.status] ?? 'saveError';
+      }
+      if (active && (response.ok || response.status === 422)) await refresh();
+    } catch {
+      if (!controller.signal.aborted) result = 'saveError';
+    } finally {
+      trialId = null;
+      saving = false;
+      localChange = false;
     }
   }
 
   $effect(() => {
-    if (active && !untrack(() => saving || draft)) refresh();
+    if (active && !untrack(() => saving || draft || trialId)) refresh();
   });
 
-  onDestroy(() => controller.abort());
+  onDestroy(() => {
+    clearInterval(countdown);
+    controller.abort();
+  });
 </script>
 
 <section>
   <h2>{text.title}</h2>
   {#if saving}
-    <p role="status">{text.saving}</p>
+    <p role="status">{onExit ? text.applying : text.saving}</p>
   {:else if draft}
     <form onsubmit={confirm}>
       <fieldset disabled={!active || confirming}>
@@ -206,11 +265,18 @@
       </dl>
     {/if}
     <div class="actions">
-      <button type="button" disabled={loading || !active} onclick={refresh}>{text.refresh}</button>
-      {#if onExit}
-        <button type="button" onclick={onExit}>{text.exit}</button>
-      {:else if network?.settings}
-        <button type="button" disabled={loading || !active} onclick={edit}>{text.edit}</button>
+      {#if trialId}
+        <p>{text.trial.replace('{seconds}', remaining)}</p>
+        <button type="button" disabled={!active || !remaining} onclick={() => finishTrial(true)}>{text.keep}</button>
+        <button type="button" disabled={!active} onclick={() => finishTrial(false)}>{text.restore}</button>
+      {:else}
+        <button type="button" disabled={loading || !active} onclick={refresh}>{text.refresh}</button>
+        {#if network?.settings}
+          <button type="button" disabled={loading || !active} onclick={edit}>{text.edit}</button>
+        {/if}
+        {#if onExit}
+          <button type="button" onclick={onExit}>{text.exit}</button>
+        {/if}
       {/if}
     </div>
   {/if}

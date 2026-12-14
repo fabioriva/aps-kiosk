@@ -81,9 +81,9 @@ gateway e DNS effettivi letti con `nmcli`, che usa NetworkManager senza
 privilegi amministrativi.
 
 Dalla pagina 1 o con il PLC irraggiungibile, tieni premuto per 3 secondi
-nell’angolo in alto a destra per aprire la pagina 11 in sola lettura.
-Premi **Esci** per tornare alla schermata del PLC. Quando il PLC passa
-a un’altra schermata, quella schermata ha la precedenza.
+nell’angolo in alto a destra per aprire la pagina 11. Premi **Esci** per
+tornare alla schermata del PLC. Durante la prova di rete la pagina resta
+aperta anche se il PLC torna online e cambia schermata.
 
 L’interfaccia predefinita è `eth0`. Se sulla Pi ha un altro nome, imposta
 `NETWORK_INTERFACE` in `.env` e riavvia il backend. Per confrontare i valori
@@ -92,17 +92,21 @@ usando il nome dell’interfaccia configurata.
 
 ### Modifica dalla pagina 11
 
-Quando il PLC seleziona la pagina 11, puoi abilitare **Modifica** impostando
-`NETWORK_EDIT=1` in `.env`. Poi riavvia
-`aps-kiosk`. La pagina permette di scegliere DHCP o IPv4 manuale. Inserisci
-indirizzi manuali con il prefisso CIDR, per esempio `192.168.20.10/24`.
+Per abilitare **Modifica**, imposta `NETWORK_EDIT=1` in `.env` e riavvia
+`aps-kiosk`. La modifica si applica al profilo Ethernet attivo e permette
+di scegliere DHCP o IPv4 manuale. Inserisci gli indirizzi manuali con il
+prefisso CIDR, per esempio `192.168.20.10/24`.
 Separa più indirizzi o DNS con una virgola. In modalità DHCP, con il campo
 DNS vuoto la Pi usa i DNS ricevuti dal server DHCP.
 
-NetworkManager applica una configurazione temporanea al profilo Ethernet
-attivo. Il backend la salva su disco dopo una nuova lettura dal PLC.
-In caso di errore chiede a NetworkManager di ripristinare il checkpoint,
-che scade dopo 45 secondi e protegge anche da un arresto del backend.
+Dalla schermata aperta con la pressione lunga, **Applica** prova la
+configurazione anche con il PLC offline. La schermata mostra i valori
+effettivi e dà 30 secondi per premere **Conferma e salva**. **Ripristina**,
+un errore o la scadenza avviano il ripristino. Il checkpoint di
+NetworkManager scade autonomamente anche se il backend si arresta.
+
+Quando è il PLC a selezionare la pagina 11, il backend salva dopo una
+nuova lettura riuscita dal PLC.
 
 Il processo PM2 usa `nmcli` e `busctl` come utente normale. Verifica i
 permessi eseguendo `nmcli general permissions` con l’utente di PM2. Se le

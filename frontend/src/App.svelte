@@ -31,6 +31,7 @@
   let text = $derived(messages[locale]);
   let online = $derived(state.status === 'online');
   let localNetwork = $state(false);
+  let localNetworkChange = $state(false);
   let canOpenNetwork = $derived(state.status !== 'http' && (!online || state.values?.page === 1));
   let networkHoldTimer;
   let networkPointer;
@@ -63,6 +64,7 @@
 
   $effect(() => {
     if (!canOpenNetwork) cancelNetworkHold();
+    if (!localNetworkChange && online && state.values?.page !== 1) localNetwork = false;
   });
 
   onMount(() => {
@@ -78,7 +80,6 @@
         const next = await response.json();
         if (controller.signal.aborted) return;
         state = next;
-        if (next.status === 'online' && next.values?.page !== 1) localNetwork = false;
         const lang = next.values?.lang;
         if (lang === 0 || lang === 1) locale = lang === 0 ? 'en' : 'it';
       } catch {
@@ -111,7 +112,8 @@
       onpointerleave={cancelNetworkHold} oncontextmenu={event => event.preventDefault()}></button>
   {/if}
   {#if localNetwork}
-    <NetworkStatus {locale} active={state.status !== 'http'} onExit={() => localNetwork = false} />
+    <NetworkStatus {locale} active={state.status !== 'http'} onExit={() => localNetwork = false}
+      bind:localChange={localNetworkChange} />
   {:else if online && state.values.page === 1}
     <Presentation prompt={text.swipe} />
   {:else if online && state.values.page === 7}
