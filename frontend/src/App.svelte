@@ -8,6 +8,10 @@
   import Presentation from './Presentation.svelte';
 
   const NETWORK_HOLD_MS = 3000;
+  const languages = [
+    { code: 'it', name: 'Italiano', flag: '🇮🇹' },
+    { code: 'en', name: 'English', flag: '🇬🇧' },
+  ];
 
   const pages = {
     12: 'writeTag',
@@ -17,17 +21,18 @@
       waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
       http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
       writeTag: 'Scrittura tessera',
-      page: 'Pagina PLC', card: 'Tessera', network: 'Configurazione di rete',
+      page: 'Pagina PLC', card: 'Tessera', network: 'Configurazione di rete', language: 'Lingua',
     },
     en: {
       waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
       http: 'Local server unreachable', swipe: 'Present your card',
       writeTag: 'Write tag',
-      page: 'PLC page', card: 'Card', network: 'Network configuration',
+      page: 'PLC page', card: 'Card', network: 'Network configuration', language: 'Language',
     },
   };
   let state = $state({ status: 'waiting', values: null });
   let locale = $state('it');
+  let lastPlcLanguage;
   let text = $derived(messages[locale]);
   let online = $derived(state.status === 'online');
   let localNetwork = $state(false);
@@ -35,6 +40,12 @@
   let canOpenNetwork = $derived(state.status !== 'http' && (!online || state.values?.page === 1));
   let networkHoldTimer;
   let networkPointer;
+
+  function updatePlcLanguage(lang) {
+    if ((lang !== 0 && lang !== 1) || lang === lastPlcLanguage) return;
+    lastPlcLanguage = lang;
+    locale = lang === 0 ? 'en' : 'it';
+  }
 
   function cancelNetworkHold() {
     clearTimeout(networkHoldTimer);
@@ -80,8 +91,7 @@
         const next = await response.json();
         if (controller.signal.aborted) return;
         state = next;
-        const lang = next.values?.lang;
-        if (lang === 0 || lang === 1) locale = lang === 0 ? 'en' : 'it';
+        if (next.status === 'online') updatePlcLanguage(next.values?.lang);
       } catch {
         if (!controller.signal.aborted) state = { ...state, status: 'http' };
       } finally {
@@ -102,7 +112,18 @@
 
 <main>
   <header>
-    <h1>APS Kiosk</h1>
+    <div>
+      <h1>APS Kiosk</h1>
+      <div class="languages" role="group" aria-label={text.language}>
+        {#each languages as { code, name, flag } (code)}
+          <button type="button" lang={code} aria-label={name} aria-pressed={locale === code}
+            onclick={() => locale = code}>
+            <span aria-hidden="true">{flag}</span>
+            {code.toUpperCase()}
+          </button>
+        {/each}
+      </div>
+    </div>
     <span role="status" class:online>{text[state.status]}</span>
   </header>
   {#if canOpenNetwork && !localNetwork}
@@ -191,7 +212,32 @@
     margin: 0;
   }
 
-  header span {
+  .languages {
+    display: flex;
+    gap: .5rem;
+    margin-top: .5rem;
+  }
+
+  .languages button {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 44px;
+    padding: .35rem .75rem;
+    border: 1px solid #536474;
+    border-radius: .5rem;
+    background: #263848;
+    color: inherit;
+    font: inherit;
+    touch-action: manipulation;
+  }
+
+  .languages button[aria-pressed='true'] {
+    border-color: #87e9b7;
+    background: #214237;
+  }
+
+  header > span {
     color: #ffca89;
     font-size: clamp(1.5rem, 2.5vw, 2rem);
   }
