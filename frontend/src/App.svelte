@@ -29,13 +29,13 @@
       waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
       http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
       writeTag: 'Scrittura tessera',
-      page: 'Pagina PLC', card: 'Tessera', network: 'Configurazione di rete', language: 'Lingua',
+      page: 'Passo', card: 'Tessera', network: 'Configurazione di rete', language: 'Lingua',
     },
     en: {
       waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
       http: 'Local server unreachable', swipe: 'Present your card',
       writeTag: 'Write tag',
-      page: 'PLC page', card: 'Card', network: 'Network configuration', language: 'Language',
+      page: 'Step', card: 'Card', network: 'Network configuration', language: 'Language',
     },
   };
   let state = $state({ status: 'waiting', values: null });
