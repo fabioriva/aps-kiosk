@@ -228,6 +228,7 @@
   div.manufacturer {
     --emblem-end: 23%;
     position: relative;
+    top: -8px;
     justify-self: center;
     align-self: start;
     width: min(100%, clamp(10rem, 29vw, 17rem));
