@@ -15,11 +15,12 @@ export function createNetworkRouter({ networkEdit, networkInterface }, plc) {
     next();
   });
 
-  router.get('/', async (_request, response) => {
-    if (!pageActive()) return response.sendStatus(409);
+  router.get('/', async (request, response) => {
+    const localView = request.query.view === 'local';
+    if (!localView && !pageActive()) return response.sendStatus(409);
     try {
       const network = await readNetwork(networkInterface);
-      if (networkEdit && !saving) {
+      if (!localView && networkEdit && !saving) {
         try {
           network.settings = (await readNetworkProfile(networkInterface)).settings;
         } catch (error) {

@@ -1,7 +1,7 @@
 <script>
   import { onDestroy, tick, untrack } from 'svelte';
 
-  let { locale, active } = $props();
+  let { locale, active, onExit } = $props();
   const labels = {
     it: {
       title: 'Configurazione di rete',
@@ -12,7 +12,7 @@
       dns: 'Server DNS',
       loading: 'Lettura configurazione di rete…',
       error: 'Configurazione di rete non disponibile',
-      refresh: 'Aggiorna',
+      refresh: 'Aggiorna', exit: 'Esci',
       edit: 'Modifica', method: 'Configurazione IPv4', auto: 'Automatica (DHCP)',
       manual: 'Manuale', cancel: 'Annulla', apply: 'Applica',
       confirm: 'Applicare la configurazione Ethernet?',
@@ -34,7 +34,7 @@
       dns: 'DNS servers',
       loading: 'Reading network configuration…',
       error: 'Network configuration unavailable',
-      refresh: 'Refresh',
+      refresh: 'Refresh', exit: 'Exit',
       edit: 'Edit', method: 'IPv4 configuration', auto: 'Automatic (DHCP)',
       manual: 'Manual', cancel: 'Cancel', apply: 'Apply',
       confirm: 'Apply the Ethernet configuration?',
@@ -67,7 +67,8 @@
     loading = true;
     failed = false;
     try {
-      const response = await fetch('/api/kiosk/network', { signal: controller.signal });
+      const url = onExit ? '/api/kiosk/network?view=local' : '/api/kiosk/network';
+      const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw new Error('Network configuration unavailable');
       network = await response.json();
     } catch {
@@ -206,7 +207,9 @@
     {/if}
     <div class="actions">
       <button type="button" disabled={loading || !active} onclick={refresh}>{text.refresh}</button>
-      {#if network?.settings}
+      {#if onExit}
+        <button type="button" onclick={onExit}>{text.exit}</button>
+      {:else if network?.settings}
         <button type="button" disabled={loading || !active} onclick={edit}>{text.edit}</button>
       {/if}
     </div>

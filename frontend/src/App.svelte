@@ -7,6 +7,8 @@
   import NetworkStatus from './NetworkStatus.svelte';
   import Presentation from './Presentation.svelte';
 
+  const NETWORK_HOLD_MS = 3000;
+
   const pages = {
     12: 'writeTag',
   };
@@ -15,22 +17,52 @@
       waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
       http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
       writeTag: 'Scrittura tessera',
-      page: 'Pagina PLC', card: 'Tessera',
+      page: 'Pagina PLC', card: 'Tessera', network: 'Configurazione di rete',
     },
     en: {
       waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
       http: 'Local server unreachable', swipe: 'Present your card',
       writeTag: 'Write tag',
-      page: 'PLC page', card: 'Card',
+      page: 'PLC page', card: 'Card', network: 'Network configuration',
     },
   };
   let state = $state({ status: 'waiting', values: null });
   let locale = $state('it');
   let text = $derived(messages[locale]);
   let online = $derived(state.status === 'online');
+  let localNetwork = $state(false);
+  let canOpenNetwork = $derived(state.status !== 'http' && (!online || state.values?.page === 1));
+  let networkHoldTimer;
+  let networkPointer;
+
+  function cancelNetworkHold() {
+    clearTimeout(networkHoldTimer);
+    networkPointer = undefined;
+  }
+
+  function startNetworkHold(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    networkPointer = event.pointerId;
+    networkHoldTimer = setTimeout(() => {
+      cancelNetworkHold();
+      if (canOpenNetwork) localNetwork = true;
+    }, NETWORK_HOLD_MS);
+  }
+
+  function trackNetworkHold(event) {
+    if (event.pointerId !== networkPointer) return;
+    const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect();
+    if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) {
+      cancelNetworkHold();
+    }
+  }
 
   $effect(() => {
     document.documentElement.lang = locale;
+  });
+
+  $effect(() => {
+    if (!canOpenNetwork) cancelNetworkHold();
   });
 
   onMount(() => {
@@ -46,6 +78,7 @@
         const next = await response.json();
         if (controller.signal.aborted) return;
         state = next;
+        if (next.status === 'online' && next.values?.page !== 1) localNetwork = false;
         const lang = next.values?.lang;
         if (lang === 0 || lang === 1) locale = lang === 0 ? 'en' : 'it';
       } catch {
@@ -59,16 +92,27 @@
     return () => {
       controller.abort();
       clearTimeout(timer);
+      cancelNetworkHold();
     };
   });
 </script>
+
+<svelte:window onblur={cancelNetworkHold} />
 
 <main>
   <header>
     <h1>APS Kiosk</h1>
     <span role="status" class:online>{text[state.status]}</span>
   </header>
-  {#if online && state.values.page === 1}
+  {#if canOpenNetwork && !localNetwork}
+    <button class="network-corner" type="button" tabindex="-1" aria-label={text.network}
+      onpointerdown={startNetworkHold} onpointermove={trackNetworkHold}
+      onpointerup={cancelNetworkHold} onpointercancel={cancelNetworkHold}
+      onpointerleave={cancelNetworkHold} oncontextmenu={event => event.preventDefault()}></button>
+  {/if}
+  {#if localNetwork}
+    <NetworkStatus {locale} active={state.status !== 'http'} onExit={() => localNetwork = false} />
+  {:else if online && state.values.page === 1}
     <Presentation prompt={text.swipe} />
   {:else if online && state.values.page === 7}
     {#key state.values.uid}
@@ -113,11 +157,23 @@
   }
 
   main {
+    position: relative;
     display: grid;
     grid-template-rows: auto 1fr auto;
     box-sizing: border-box;
     min-height: 100dvh;
     padding: clamp(1rem, 4vw, 4rem);
+  }
+
+  .network-corner {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6rem;
+    height: 6rem;
+    opacity: 0;
+    touch-action: none;
+    user-select: none;
   }
 
   header,

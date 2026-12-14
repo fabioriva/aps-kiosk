@@ -77,9 +77,13 @@ non è disponibile. Il PLC decide il ritorno alla schermata di attesa.
 ## Configurazione di rete
 
 La pagina PLC 11 mostra profilo attivo, indirizzi IPv4 con prefisso CIDR,
-gateway e DNS effettivi letti con `nmcli`. La lettura è disponibile quando
-il PLC è online e seleziona la pagina 11. Il comando usa NetworkManager,
-senza privilegi amministrativi.
+gateway e DNS effettivi letti con `nmcli`, che usa NetworkManager senza
+privilegi amministrativi.
+
+Dalla pagina 1 o con il PLC irraggiungibile, tieni premuto per 3 secondi
+nell’angolo in alto a destra per aprire la pagina 11 in sola lettura.
+Premi **Esci** per tornare alla schermata del PLC. Quando il PLC passa
+a un’altra schermata, quella schermata ha la precedenza.
 
 L’interfaccia predefinita è `eth0`. Se sulla Pi ha un altro nome, imposta
 `NETWORK_INTERFACE` in `.env` e riavvia il backend. Per confrontare i valori
@@ -88,7 +92,8 @@ usando il nome dell’interfaccia configurata.
 
 ### Modifica dalla pagina 11
 
-Per abilitare **Modifica**, imposta `NETWORK_EDIT=1` in `.env` e riavvia
+Quando il PLC seleziona la pagina 11, puoi abilitare **Modifica** impostando
+`NETWORK_EDIT=1` in `.env`. Poi riavvia
 `aps-kiosk`. La pagina permette di scegliere DHCP o IPv4 manuale. Inserisci
 indirizzi manuali con il prefisso CIDR, per esempio `192.168.20.10/24`.
 Separa più indirizzi o DNS con una virgola. In modalità DHCP, con il campo
