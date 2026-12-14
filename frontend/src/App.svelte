@@ -297,8 +297,11 @@
   }
 
   .connection-status {
+    display: grid;
+    place-items: center;
     justify-self: end;
     box-sizing: border-box;
+    min-height: 2.125rem;
     max-width: 100%;
     padding: .3rem .65rem;
     color: var(--status-warning);
