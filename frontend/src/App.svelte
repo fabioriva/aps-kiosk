@@ -142,7 +142,7 @@
       </div>
     {/if}
     <span class="connection-status" role="status" lang="en" class:online class:offline={state.status === 'offline'}>
-      {connectionLabels[state.status]}
+      <span>{connectionLabels[state.status]}</span>
     </span>
   </header>
   {#if canOpenNetwork && !localNetwork}
@@ -313,6 +313,10 @@
     line-height: 1.2;
     text-align: center;
     overflow-wrap: anywhere;
+  }
+
+  .connection-status > span {
+    text-box: trim-both cap alphabetic;
   }
 
   .connection-status.online {
