@@ -76,9 +76,9 @@ non è disponibile. Il PLC decide il ritorno alla schermata di attesa.
 
 ## Configurazione di rete
 
-La pagina PLC 11 mostra profilo attivo, indirizzi IPv4 con prefisso CIDR,
-gateway e DNS effettivi letti con `nmcli`, che usa NetworkManager senza
-privilegi amministrativi.
+La pagina PLC 11 mostra gli indirizzi IPv4 con prefisso CIDR rilevati
+sull’interfaccia, oltre a profilo attivo, gateway e DNS letti con `nmcli`
+senza privilegi amministrativi.
 
 Dalla pagina 1 o con il PLC irraggiungibile, tieni premuto per 3 secondi
 nell’angolo in alto a destra per aprire la pagina 11. Premi **Esci** per

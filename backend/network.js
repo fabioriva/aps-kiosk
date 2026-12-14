@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { isIPv4 } from 'node:net';
+import { networkInterfaces } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
@@ -17,14 +18,34 @@ async function command(program, args, timeout = 2500) {
   return stdout;
 }
 
+function readIPv4(interfaceName) {
+  return (networkInterfaces()[interfaceName] ?? [])
+    .filter(address => address.family === 'IPv4' && address.cidr)
+    .map(address => address.cidr);
+}
+
+async function waitForIPv4(interfaceName, settings) {
+  const expected = settings.method === 'manual' ? settings.addresses.split(',') : [];
+  const deadline = performance.now() + 5000;
+  do {
+    const addresses = readIPv4(interfaceName);
+    if (addresses.length && expected.every(address => addresses.includes(address))) return;
+    await delay(250);
+  } while (performance.now() < deadline);
+
+  throw new Error(expected.length
+    ? `IPv4 richiesti non rilevati su ${interfaceName}: ${expected.join(', ')}`
+    : `Nessun indirizzo IPv4 rilevato su ${interfaceName} dopo l’attivazione`);
+}
+
 export async function readNetwork(interfaceName) {
   const stdout = await command('nmcli', [
     '--colors', 'no', '--mode', 'multiline', '--terse',
-    '--fields', 'GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS',
+    '--fields', 'GENERAL.CONNECTION,IP4.GATEWAY,IP4.DNS',
     'device', 'show', interfaceName,
   ]);
 
-  const network = { interface: interfaceName, profile: null, addresses: [], gateway: null, dns: [] };
+  const network = { interface: interfaceName, profile: null, addresses: readIPv4(interfaceName), gateway: null, dns: [] };
   for (const line of stdout.split('\n')) {
     const separator = line.indexOf(':');
     if (separator < 0) continue;
@@ -34,7 +55,6 @@ export async function readNetwork(interfaceName) {
 
     switch (field) {
       case 'GENERAL.CONNECTION': network.profile = value; break;
-      case 'IP4.ADDRESS': network.addresses.push(value); break;
       case 'IP4.GATEWAY': network.gateway = value; break;
       case 'IP4.DNS': network.dns.push(value); break;
     }
@@ -127,8 +147,8 @@ export async function tryNetwork(interfaceName, profile, settings, stillCurrent,
       'ifname', interfaceName], 13000);
 
     if (!lastPlcRead) {
+      await waitForIPv4(interfaceName, settings);
       const network = await readNetwork(interfaceName);
-      if (!network.addresses.length) throw new Error('Nessun indirizzo IPv4 dopo l’attivazione');
       await manager('CheckpointAdjustRollbackTimeout', 'ou', checkpoint, '45');
       return { network, commit, rollback };
     }
