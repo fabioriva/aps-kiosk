@@ -138,17 +138,17 @@
     padding: .6em 1em;
     border: 0;
     border-radius: .5rem;
-    background: #ffc654;
-    color: #17212b;
+    background: var(--primary-background);
+    color: var(--primary-text);
     font: 700 clamp(1.5rem, 3vw, 3rem) system-ui;
     touch-action: none;
     user-select: none;
   }
 
-  button.pressed { background: #df9c28; }
+  button.pressed { background: var(--primary-pressed); }
 
   p {
-    color: #ffca89;
+    color: var(--status-warning);
     font-size: clamp(1rem, 2vw, 1.5rem);
   }
 </style>

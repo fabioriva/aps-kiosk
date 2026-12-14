@@ -19,6 +19,15 @@ e `npm start`, poi apri `http://127.0.0.1:9999`.
 Imposta `KIOSK="Kiosk 1"` in `.env` per personalizzare il titolo. Il nome
 viene letto all’avvio del backend.
 
+## Prova dei temi
+
+Grafite è il tema predefinito. Per confrontare le varianti sullo stesso
+kiosk, apri uno di questi URL usando la porta configurata in `.env`.
+
+- Grafite: `http://127.0.0.1:9999/?kiosk=1`
+- Chiaro: `http://127.0.0.1:9999/?kiosk=1&theme=light`
+- Stile originale: `http://127.0.0.1:9999/?kiosk=1&theme=original`
+
 ## Video di presentazione
 
 Con il PLC online sulla pagina 1, il kiosk riproduce `sotefin.mp4` in loop

@@ -364,7 +364,7 @@
     font-size: clamp(1rem, 2vw, 1.5rem);
   }
 
-  dt { color: #b7c6d4; }
+  dt { color: var(--text-muted); }
   dd { margin: 0; overflow-wrap: anywhere; }
 
   form {
@@ -388,11 +388,11 @@
     box-sizing: border-box;
     width: 100%;
     min-height: 2.75rem;
-    border: 1px solid #536474;
+    border: 1px solid var(--control-border);
     border-radius: .5rem;
     padding: .45rem .6rem;
-    background: #1b2935;
-    color: #f0f5fa;
+    background: var(--input-background);
+    color: var(--text);
     font: inherit;
   }
 
@@ -414,10 +414,10 @@
   button {
     min-height: 3rem;
     padding: .5rem 1rem;
-    border: 1px solid #536474;
+    border: 1px solid var(--control-border);
     border-radius: .5rem;
-    background: #263848;
-    color: #f0f5fa;
+    background: var(--control-background);
+    color: var(--text);
     font: inherit;
   }
 </style>

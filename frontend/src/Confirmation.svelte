@@ -107,16 +107,16 @@
     padding: .6em 1em;
     border: 0;
     border-radius: .5rem;
-    color: #fff;
+    color: var(--decision-text);
     font: 700 clamp(1.5rem, 3vw, 3rem) system-ui;
   }
 
-  .no { background: #9d2929; }
-  .yes { background: #16643b; }
+  .no { background: var(--reject-background); }
+  .yes { background: var(--accept-background); }
   button:disabled { opacity: .55; }
 
   p {
-    color: #ffca89;
+    color: var(--status-warning);
     font-size: clamp(1rem, 2vw, 1.5rem);
   }
 </style>

@@ -48,10 +48,10 @@
     margin-top: .75rem;
     min-height: 3rem;
     padding: .5rem 1rem;
-    border: 1px solid #536474;
+    border: 1px solid var(--control-border);
     border-radius: .5rem;
-    background: #263848;
-    color: #f0f5fa;
+    background: var(--control-background);
+    color: var(--text);
     font: inherit;
   }
 </style>

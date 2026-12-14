@@ -177,8 +177,8 @@
 
   :global(body) {
     margin: 0;
-    background: #111820;
-    color: #f0f5fa;
+    background: var(--page-background);
+    color: var(--text);
     font-family: system-ui, sans-serif;
   }
 
@@ -234,9 +234,9 @@
     gap: .4rem;
     min-height: 44px;
     padding: .35rem .75rem;
-    border: 1px solid #536474;
+    border: 1px solid var(--control-border);
     border-radius: .5rem;
-    background: #263848;
+    background: var(--control-background);
     color: inherit;
     font: inherit;
     touch-action: manipulation;
@@ -247,19 +247,19 @@
   }
 
   .languages button[aria-pressed='true'] {
-    border-color: #87e9b7;
-    background: #214237;
+    border-color: var(--selected-border);
+    background: var(--selected-background);
   }
 
   header > span {
-    color: #ffca89;
+    color: var(--status-warning);
     font-size: clamp(1.5rem, 2.5vw, 2rem);
     text-align: right;
     overflow-wrap: anywhere;
   }
 
   header .online {
-    color: #87e9b7;
+    color: var(--status-ok);
   }
 
   h2 {
@@ -278,7 +278,7 @@
   }
 
   dt {
-    color: #b7c6d4;
+    color: var(--text-muted);
   }
 
   dd {

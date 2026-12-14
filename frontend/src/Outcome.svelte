@@ -76,6 +76,6 @@
     text-align: center;
   }
 
-  .error { color: #ff9f91; }
-  .success { color: #87e9b7; }
+  .error { color: var(--status-error); }
+  .success { color: var(--status-ok); }
 </style>

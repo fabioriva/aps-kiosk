@@ -55,15 +55,15 @@
 
   button {
     min-height: clamp(3rem, 9vh, 6rem);
-    border: 1px solid #536474;
+    border: 1px solid var(--control-border);
     border-radius: .5rem;
-    background: #263848;
-    color: #f0f5fa;
+    background: var(--control-background);
+    color: var(--text);
     font: 650 clamp(1.4rem, 4vh, 2.8rem) system-ui;
     touch-action: manipulation;
   }
 
-  button:active { background: #3c5871; }
+  button:active { background: var(--control-pressed); }
   button:disabled { opacity: .65; }
-  .error { color: #ffca89; }
+  .error { color: var(--status-warning); }
 </style>
