@@ -13,7 +13,7 @@ const server = app.listen(config.port, '127.0.0.1');
 await once(server, 'listening');
 const plc = startPlc(config);
 app.get('/api/kiosk/state', (_request, response) => {
-  response.set('Cache-Control', 'no-store').json(plc.getState());
+  response.set('Cache-Control', 'no-store').json({ ...plc.getState(), kioskName: config.kioskName });
 });
 app.use('/api/kiosk/network', createNetworkRouter(config, plc));
 app.use('/api/kiosk', createTagRouter(plc));

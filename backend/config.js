@@ -50,6 +50,7 @@ export function readConfig() {
 
   return {
     ip,
+    kioskName: process.env.KIOSK?.trim() || 'APS Kiosk',
     networkInterface,
     networkEdit: process.env.NETWORK_EDIT === '1',
     networkPin: /^\d{3}$/.test(pin) ? pin : undefined,

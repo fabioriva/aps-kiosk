@@ -16,6 +16,9 @@ npm run dev
 Apri `http://127.0.0.1:5173`. Per la build locale esegui `npm run build`
 e `npm start`, poi apri `http://127.0.0.1:9999`.
 
+Imposta `KIOSK="Kiosk 1"` in `.env` per personalizzare il titolo. Il nome
+viene letto all’avvio del backend.
+
 ## Video di presentazione
 
 Con il PLC online sulla pagina 1, il kiosk riproduce `sotefin.mp4` in loop

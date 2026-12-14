@@ -115,7 +115,7 @@
 <main>
   <header>
     <div>
-      <h1>APS Kiosk</h1>
+      <h1>{state.kioskName ?? 'APS Kiosk'}</h1>
       <div class="languages" role="group" aria-label={text.language}>
         {#each languages as { code, name, flag } (code)}
           <button type="button" lang={code} aria-label={name} aria-pressed={locale === code}
@@ -126,6 +126,7 @@
         {/each}
       </div>
     </div>
+    <p class="manufacturer">Sotefin SA</p>
     <span role="status" class:online>{text[state.status]}</span>
   </header>
   {#if canOpenNetwork && !localNetwork}
@@ -201,13 +202,19 @@
     user-select: none;
   }
 
-  header,
-  dl {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+  header {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: baseline;
-    gap: 1rem 2rem;
+    gap: clamp(.5rem, 2vw, 2rem);
+  }
+
+  .manufacturer {
+    margin: 0;
+    font-size: clamp(1.25rem, 3vw, 1.75rem);
+    font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
   }
 
   h1, h2, dd {
@@ -216,6 +223,7 @@
 
   .languages {
     display: flex;
+    flex-wrap: wrap;
     gap: .5rem;
     margin-top: .5rem;
   }
@@ -246,6 +254,8 @@
   header > span {
     color: #ffca89;
     font-size: clamp(1.5rem, 2.5vw, 2rem);
+    text-align: right;
+    overflow-wrap: anywhere;
   }
 
   header .online {
@@ -259,7 +269,11 @@
   }
 
   dl {
+    display: flex;
+    flex-wrap: wrap;
     justify-content: center;
+    align-items: baseline;
+    gap: 1rem 2rem;
     text-align: center;
   }
 
