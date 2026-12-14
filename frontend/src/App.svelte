@@ -18,6 +18,12 @@
   const pages = {
     12: 'writeTag',
   };
+  const connectionLabels = {
+    online: 'PLC ONLINE',
+    offline: 'PLC OFFLINE',
+    waiting: 'PLC WAITING',
+    http: 'SERVER OFFLINE',
+  };
   const messages = {
     it: {
       waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
@@ -135,7 +141,9 @@
           onerror={() => logoUnavailable = true} />
       </div>
     {/if}
-    <span role="status" class:online>{text[state.status]}</span>
+    <span class="connection-status" role="status" lang="en" class:online class:offline={state.status === 'offline'}>
+      {connectionLabels[state.status]}
+    </span>
   </header>
   {#if canOpenNetwork && !localNetwork}
     <button class="network-corner" type="button" tabindex="-1" aria-label={text.network}
@@ -288,15 +296,28 @@
     background: var(--selected-background);
   }
 
-  header > span {
+  .connection-status {
+    justify-self: end;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: .3rem .65rem;
     color: var(--status-warning);
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    text-align: right;
+    border: 1px solid currentColor;
+    border-radius: .5rem;
+    background: color-mix(in srgb, currentColor 12%, var(--page-background));
+    font-size: clamp(.875rem, 2.2vw, 1.25rem);
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
     overflow-wrap: anywhere;
   }
 
-  header .online {
+  .connection-status.online {
     color: var(--status-ok);
+  }
+
+  .connection-status.offline {
+    color: var(--status-error);
   }
 
   h2 {
