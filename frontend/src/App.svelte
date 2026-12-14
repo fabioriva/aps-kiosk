@@ -33,6 +33,7 @@
     },
   };
   let state = $state({ status: 'waiting', values: null });
+  let logoUnavailable = $state(false);
   let locale = $state('it');
   let lastPlcLanguage;
   let text = $derived(messages[locale]);
@@ -126,7 +127,14 @@
         {/each}
       </div>
     </div>
-    <p class="manufacturer">Sotefin SA</p>
+    {#if logoUnavailable}
+      <p class="manufacturer">Sotefin SA</p>
+    {:else}
+      <div class="manufacturer">
+        <img src="/sotefin_signature.png" alt="Sotefin SA" width="2172" height="724"
+          onerror={() => logoUnavailable = true} />
+      </div>
+    {/if}
     <span role="status" class:online>{text[state.status]}</span>
   </header>
   {#if canOpenNetwork && !localNetwork}
@@ -209,12 +217,40 @@
     gap: clamp(.5rem, 2vw, 2rem);
   }
 
-  .manufacturer {
+  p.manufacturer {
     margin: 0;
     font-size: clamp(1.25rem, 3vw, 1.75rem);
     font-weight: 700;
     text-align: center;
     text-transform: uppercase;
+  }
+
+  div.manufacturer {
+    --emblem-end: 23%;
+    position: relative;
+    justify-self: center;
+    align-self: start;
+    width: min(100%, clamp(10rem, 29vw, 17rem));
+  }
+
+  .manufacturer img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Invert only the lettering area on dark themes. */
+  :global(html:not([data-theme='light'])) .manufacturer img {
+    clip-path: inset(0 calc(100% - var(--emblem-end)) 0 0);
+  }
+
+  :global(html:not([data-theme='light'])) div.manufacturer::after {
+    position: absolute;
+    inset: 0;
+    background: url('/sotefin_signature.png') center / 100% 100% no-repeat;
+    clip-path: inset(0 0 0 var(--emblem-end));
+    filter: invert(1);
+    content: '';
   }
 
   h1, h2, dd {
