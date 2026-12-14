@@ -1,5 +1,6 @@
 <script>
   import { onDestroy, tick, untrack } from 'svelte';
+  import NetworkPin from './NetworkPin.svelte';
 
   let { locale, active, onExit, localChange = $bindable(false) } = $props();
   const labels = {
@@ -64,6 +65,9 @@
   let confirming = $state(false);
   let saving = $state(false);
   let trialId = $state(null);
+  let accessPin = '';
+  let unlocked = $state(false);
+  let askingSavePin = $state(false);
   let remaining = $state(0);
   let countdown;
   const url = $derived(onExit ? '/api/kiosk/network?view=local' : '/api/kiosk/network');
@@ -75,21 +79,48 @@
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '/', ',', '⌫'];
   const controller = new AbortController();
 
-  async function refresh() {
+  function pinHeaders(pin) {
+    return pin ? { 'X-APS-Network-PIN': pin } : {};
+  }
+
+  async function refresh(pin = accessPin) {
     loading = true;
     failed = false;
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) throw new Error('Network configuration unavailable');
+      const response = await fetch(url, {
+        headers: { 'X-APS-Network': '1', ...pinHeaders(pin) },
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        network = null;
+        failed = true;
+        return response.status;
+      }
       network = await response.json();
+      return response.status;
     } catch {
       if (!controller.signal.aborted) {
         network = null;
         failed = true;
       }
+      return 503;
     } finally {
       loading = false;
     }
+  }
+
+  async function unlock(pin) {
+    const status = await refresh(pin);
+    if (status === 200 && !controller.signal.aborted) {
+      accessPin = pin;
+      unlocked = true;
+    }
+    return status;
+  }
+
+  function requestRefresh() {
+    if (onExit && !accessPin) unlocked = false;
+    else void refresh();
   }
 
   function edit() {
@@ -125,14 +156,20 @@
 
   async function save() {
     if (!active || saving) return;
-    saving = true;
     confirming = false;
+    if (onExit && !accessPin) {
+      unlocked = false;
+      return;
+    }
+    const headers = { 'Content-Type': 'application/json', 'X-APS-Network': '1', ...pinHeaders(accessPin) };
+    accessPin = '';
+    saving = true;
     result = '';
     try {
       if (onExit) localChange = true;
       const response = await fetch(url, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-APS-Network': '1' },
+        headers,
         body: JSON.stringify(draft.method === 'auto' ? { ...draft, addresses: '', gateway: '' } : draft),
         signal: controller.signal,
       });
@@ -146,6 +183,8 @@
         draft = null;
         result = 'saved';
         if (active) await refresh();
+      } else if (onExit && [401, 403, 429].includes(response.status)) {
+        unlocked = false;
       } else {
         result = { 400: 'invalid', 409: 'conflict', 422: 'restored' }[response.status] ?? 'saveError';
       }
@@ -167,43 +206,61 @@
     }, 200);
   }
 
-  async function finishTrial(save) {
-    if (saving || !trialId) return;
-    clearInterval(countdown);
+  async function finishTrial(save, pin) {
+    if (saving || !trialId) return 409;
     saving = true;
-    network = null;
     try {
       const response = await fetch(`/api/kiosk/network/trial/${trialId}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-APS-Network': '1' },
+        headers: { 'Content-Type': 'application/json', 'X-APS-Network': '1', ...pinHeaders(pin) },
         body: JSON.stringify({ save }),
         signal: controller.signal,
       });
-      if (response.ok) {
-        result = save ? 'saved' : 'restored';
-      } else {
-        result = { 409: 'expired', 422: 'restored' }[response.status] ?? 'saveError';
-      }
-      if (active && (response.ok || response.status === 422)) await refresh();
+      if (save && [401, 403, 429].includes(response.status)) return response.status;
+
+      if (!save || !response.ok) network = null;
+      result = response.ok ? (save ? 'saved' : 'restored')
+        : { 409: 'expired', 422: 'restored' }[response.status] ?? 'saveError';
+      closeTrial();
+      return response.status;
     } catch {
-      if (!controller.signal.aborted) result = 'saveError';
+      if (!controller.signal.aborted) {
+        network = null;
+        result = 'saveError';
+        closeTrial();
+      }
+      return 503;
     } finally {
-      trialId = null;
       saving = false;
-      localChange = false;
     }
   }
 
+  function closeTrial() {
+    clearInterval(countdown);
+    trialId = null;
+    askingSavePin = false;
+    localChange = false;
+  }
+
   $effect(() => {
-    if (active && !untrack(() => saving || draft || trialId)) refresh();
+    if (active && !untrack(() => saving || draft || trialId || (onExit && !accessPin))) refresh();
   });
 
   onDestroy(() => {
+    accessPin = '';
     clearInterval(countdown);
     controller.abort();
   });
 </script>
 
+{#if onExit && !unlocked}
+  <NetworkPin {locale} disabled={!active} onSubmit={unlock} onCancel={onExit} />
+{:else if askingSavePin && trialId}
+  <NetworkPin {locale} disabled={!active || !remaining} onSubmit={pin => finishTrial(true, pin)}
+    onCancel={() => askingSavePin = false}>
+    <p>{text.trial.replace('{seconds}', remaining)}</p>
+  </NetworkPin>
+{:else}
 <section>
   <h2>{text.title}</h2>
   {#if saving}
@@ -246,7 +303,7 @@
           <button type="button" onclick={() => confirming = false}>{text.cancel}</button>
         {:else}
           <button type="submit" disabled={!active}>{text.apply}</button>
-          <button type="button" onclick={() => { draft = null; result = ''; refresh(); }}>{text.cancel}</button>
+          <button type="button" onclick={() => { draft = null; result = ''; requestRefresh(); }}>{text.cancel}</button>
         {/if}
       </div>
     </form>
@@ -267,10 +324,10 @@
     <div class="actions">
       {#if trialId}
         <p>{text.trial.replace('{seconds}', remaining)}</p>
-        <button type="button" disabled={!active || !remaining} onclick={() => finishTrial(true)}>{text.keep}</button>
+        <button type="button" disabled={!active || !remaining} onclick={() => askingSavePin = true}>{text.keep}</button>
         <button type="button" disabled={!active} onclick={() => finishTrial(false)}>{text.restore}</button>
       {:else}
-        <button type="button" disabled={loading || !active} onclick={refresh}>{text.refresh}</button>
+        <button type="button" disabled={loading || !active} onclick={requestRefresh}>{text.refresh}</button>
         {#if network?.settings}
           <button type="button" disabled={loading || !active} onclick={edit}>{text.edit}</button>
         {/if}
@@ -286,6 +343,7 @@
     <p role="alert">{text[result]}</p>
   {/if}
 </section>
+{/if}
 
 <style>
   section {

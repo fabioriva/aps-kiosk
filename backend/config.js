@@ -46,10 +46,13 @@ export function readConfig() {
     throw new Error('NETWORK_INTERFACE deve indicare un’interfaccia di rete valida');
   }
 
+  const pin = process.env.NETWORK_PIN ?? '';
+
   return {
     ip,
     networkInterface,
     networkEdit: process.env.NETWORK_EDIT === '1',
+    networkPin: /^\d{3}$/.test(pin) ? pin : undefined,
     port: integer('PORT', 1, 65535, 9999),
     rack: integer('RACK', 0, 7),
     slot: integer('SLOT', 0, 31),

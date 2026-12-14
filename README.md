@@ -81,9 +81,12 @@ sull’interfaccia, oltre a profilo attivo, gateway e DNS letti con `nmcli`
 senza privilegi amministrativi.
 
 Dalla pagina 1 o con il PLC irraggiungibile, tieni premuto per 3 secondi
-nell’angolo in alto a destra per aprire la pagina 11. Premi **Esci** per
-tornare alla schermata del PLC. Durante la prova di rete la pagina resta
-aperta anche se il PLC torna online e cambia schermata.
+nell’angolo in alto a destra e inserisci il PIN per aprire la pagina 11.
+Imposta `NETWORK_PIN` in `.env` con tre cifre, anche con zero iniziale.
+Con un PIN assente o non valido l’accesso locale è disabilitato. Dopo
+cinque tentativi errati il backend blocca i tentativi per un minuto.
+Premi **Esci** per tornare alla schermata del PLC. Durante la prova di rete
+la pagina resta aperta anche se il PLC torna online e cambia schermata.
 
 L’interfaccia predefinita è `eth0`. Se sulla Pi ha un altro nome, imposta
 `NETWORK_INTERFACE` in `.env` e riavvia il backend. Per confrontare i valori
@@ -101,8 +104,9 @@ DNS vuoto la Pi usa i DNS ricevuti dal server DHCP.
 
 Dalla schermata aperta con la pressione lunga, **Applica** prova la
 configurazione anche con il PLC offline. La schermata mostra i valori
-effettivi e dà 30 secondi per premere **Conferma e salva**. **Ripristina**,
-un errore o la scadenza avviano il ripristino. Il checkpoint di
+effettivi. Premi **Conferma e salva** e reinserisci il PIN entro i 30 secondi
+della prova. **Ripristina** funziona senza PIN. Un errore o la scadenza
+avviano il ripristino. Il checkpoint di
 NetworkManager scade autonomamente anche se il backend si arresta.
 
 Quando è il PLC a selezionare la pagina 11, il backend salva dopo una

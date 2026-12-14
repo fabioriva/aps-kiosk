@@ -1,14 +1,18 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import express from 'express';
 import { parseNetworkSettings, readNetwork, readNetworkProfile, tryNetwork } from './network.js';
 
 const CONFIRM_MS = 30000;
+const MAX_PIN_FAILURES = 5;
+const PIN_LOCK_MS = 60000;
 
-export function createNetworkRouter({ networkEdit, networkInterface }, plc) {
+export function createNetworkRouter({ networkEdit, networkInterface, networkPin }, plc) {
   const router = express.Router();
   const json = express.json({ limit: '2kb' });
   let saving = false;
   let pending;
+  let pinFailures = 0;
+  let lockedUntil = 0;
 
   function pageActive() {
     const { status, values } = plc.getState();
@@ -20,9 +24,25 @@ export function createNetworkRouter({ networkEdit, networkInterface }, plc) {
     return status !== 'online' || values?.page === 1;
   }
 
-  function canWrite(request) {
-    return networkEdit && ['localhost', '127.0.0.1'].includes(request.hostname)
+  function fromKiosk(request) {
+    return ['localhost', '127.0.0.1'].includes(request.hostname)
       && request.get('X-APS-Network') === '1';
+  }
+
+  function pinStatus(request) {
+    if (!networkPin || !fromKiosk(request)) return 403;
+    const now = performance.now();
+    if (now < lockedUntil) return 429;
+
+    const pin = request.get('X-APS-Network-PIN') ?? '';
+    if (/^\d{3}$/.test(pin) && timingSafeEqual(Buffer.from(pin), Buffer.from(networkPin))) {
+      pinFailures = 0;
+      return 200;
+    }
+    if (++pinFailures < MAX_PIN_FAILURES) return 401;
+    pinFailures = 0;
+    lockedUntil = now + PIN_LOCK_MS;
+    return 429;
   }
 
   async function finishTrial(save) {
@@ -58,7 +78,11 @@ export function createNetworkRouter({ networkEdit, networkInterface }, plc) {
 
   router.get('/', async (request, response) => {
     const localView = request.query.view === 'local';
-    if (!localView && !pageActive()) return response.sendStatus(409);
+    if (!(localView ? localViewAvailable() : pageActive())) return response.sendStatus(409);
+    if (localView) {
+      const status = pinStatus(request);
+      if (status !== 200) return response.sendStatus(status);
+    }
     try {
       const network = await readNetwork(networkInterface);
       if (networkEdit && !saving && !pending && (!localView || localViewAvailable())) {
@@ -77,11 +101,15 @@ export function createNetworkRouter({ networkEdit, networkInterface }, plc) {
   });
 
   router.put('/', json, async (request, response) => {
-    if (!canWrite(request)) return response.sendStatus(403);
+    if (!networkEdit || !fromKiosk(request)) return response.sendStatus(403);
 
     const localView = request.query.view === 'local';
     const stillCurrent = localView ? localViewAvailable : pageActive;
     if (!stillCurrent() || saving || pending) return response.sendStatus(409);
+    if (localView) {
+      const status = pinStatus(request);
+      if (status !== 200) return response.sendStatus(status);
+    }
 
     const settings = parseNetworkSettings(request.body);
     if (!settings) return response.sendStatus(400);
@@ -111,11 +139,15 @@ export function createNetworkRouter({ networkEdit, networkInterface }, plc) {
   });
 
   router.post('/trial/:id', json, async (request, response) => {
-    if (!canWrite(request)) return response.sendStatus(403);
+    if (!networkEdit || !fromKiosk(request)) return response.sendStatus(403);
     const { save } = request.body ?? {};
     if (typeof save !== 'boolean') return response.sendStatus(400);
     if (pending?.id !== request.params.id || saving) return response.sendStatus(409);
     if (performance.now() >= pending.deadline) return response.sendStatus(409);
+    if (save) {
+      const status = pinStatus(request);
+      if (status !== 200) return response.sendStatus(status);
+    }
     return response.sendStatus(await finishTrial(save));
   });
 

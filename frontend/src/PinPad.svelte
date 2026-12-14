@@ -1,4 +1,6 @@
 <script>
+  import PinKeys from './PinKeys.svelte';
+
   let { locale, uid, step } = $props();
 
   const keys = [...'123C456D789EA0BF'];
@@ -47,59 +49,6 @@
   }
 </script>
 
-<section>
-  <h2>{current === null ? text.uncertain : current >= 3 ? text.waiting : text.title}</h2>
-  {#if current !== null}
-    <p class="dots" role="status" aria-label={`${text.entered}: ${current}/3`}>
-      <span aria-hidden="true">{'●'.repeat(current)}{'○'.repeat(3 - current)}</span>
-    </p>
-    {#if current < 3}
-      <div class="keys">
-        {#each keys as key (key)}
-          <button type="button" disabled={busy} onclick={() => press(key)}>{key}</button>
-        {/each}
-      </div>
-      {#if errorAt === current}<p class="error" role="alert">{text.error}</p>{/if}
-    {/if}
-  {/if}
-</section>
-
-<style>
-  section {
-    align-self: center;
-    text-align: center;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: clamp(1.8rem, 5vw, 5rem);
-  }
-
-  .dots {
-    margin: .5rem 0 1rem;
-    font-size: clamp(1.5rem, 4vh, 3rem);
-    letter-spacing: .3em;
-  }
-
-  .keys {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: clamp(.4rem, 1vw, .8rem);
-    width: min(100%, 38rem);
-    margin-inline: auto;
-  }
-
-  button {
-    min-height: clamp(3rem, 9vh, 6rem);
-    border: 1px solid #536474;
-    border-radius: .5rem;
-    background: #263848;
-    color: #f0f5fa;
-    font: 650 clamp(1.4rem, 4vh, 2.8rem) system-ui;
-    touch-action: manipulation;
-  }
-
-  button:active { background: #3c5871; }
-  button:disabled { opacity: .65; }
-  .error { color: #ffca89; }
-</style>
+<PinKeys title={current === null ? text.uncertain : current >= 3 ? text.waiting : text.title}
+  entered={text.entered} count={current} {keys} {busy} onKey={press}
+  error={errorAt === current ? text.error : undefined} />
