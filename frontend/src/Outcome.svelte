@@ -63,7 +63,20 @@
     : success ?? catalog.unknown);
 </script>
 
-<h2 aria-live="polite" class:error={isError} class:success={!isError && success}>{message}</h2>
+<h2 aria-live="polite" class:error={isError} class:success={!isError && success}>
+  {#if isError || success}
+    <svg viewBox="0 0 64 64" width="128" height="128" fill="none"
+      stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="32" cy="32" r="27" />
+      {#if isError}
+        <path d="M22 22l20 20m0-20L22 42" />
+      {:else}
+        <path d="M19 32l9 9 17-18" />
+      {/if}
+    </svg>
+  {/if}
+  {message}
+</h2>
 
 <style>
   h2 {
@@ -74,6 +87,13 @@
     font-size: clamp(2rem, 7vw, 7rem);
     line-height: 1.15;
     text-align: center;
+  }
+
+  svg {
+    display: block;
+    width: clamp(4rem, 14vmin, 8rem);
+    height: auto;
+    margin: 0 auto .75rem;
   }
 
   .error { color: var(--status-error); }
