@@ -142,6 +142,14 @@ polkit.addRule(function (action, subject) {
 });
 ```
 
+## Anteprima della camera
+
+Avvia `aps-kiosk-picamera` sulla Pi con il flusso MJPEG su
+`127.0.0.1:8000`. Sul kiosk tieni premuto nell'angolo in alto a destra,
+inserisci il PIN di rete e premi **Camera**. **Indietro** chiude
+l'anteprima e riporta al menu tecnico. Quando il PLC passa a una pagina
+operativa, il kiosk chiude l'anteprima e segue il PLC.
+
 ## Avvio sulla Pi con PM2
 
 Per nascondere il puntatore sul touchscreen, aggiungi `?kiosk=1` all’URL di

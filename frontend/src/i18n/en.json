@@ -11,6 +11,13 @@
     "network": "Network configuration",
     "language": "Language"
   },
+  "camera": {
+    "title": "Camera",
+    "back": "Back",
+    "loading": "Opening camera…",
+    "preview": "Live camera preview",
+    "unavailable": "Camera unavailable"
+  },
   "closeGate": {
     "closed": "Gate closed, release the button",
     "closing": "Gate closing",

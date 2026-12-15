@@ -1,7 +1,9 @@
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { createCameraRouter } from './camera-router.js';
 import { readConfig } from './config.js';
+import { createLocalAccess } from './local-access.js';
 import { createNetworkRouter } from './network-router.js';
 import { startPlc } from './plc.js';
 import { createTagRouter } from './tag.js';
@@ -12,10 +14,13 @@ app.disable('x-powered-by');
 const server = app.listen(config.port, '127.0.0.1');
 await once(server, 'listening');
 const plc = startPlc(config);
+const localAccess = createLocalAccess(config.networkPin, plc);
+const cameraController = new AbortController();
 app.get('/api/kiosk/state', (_request, response) => {
   response.set('Cache-Control', 'no-store').json({ ...plc.getState(), kioskName: config.kioskName });
 });
-app.use('/api/kiosk/network', createNetworkRouter(config, plc));
+app.use('/api/kiosk/network', createNetworkRouter(config, plc, localAccess));
+app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal));
 app.use('/api/kiosk', createTagRouter(plc));
 app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {
   const { answer, step, uid } = request.body ?? {};
@@ -75,6 +80,7 @@ app.use(express.static(fileURLToPath(new URL('../frontend/dist/', import.meta.ur
 console.log(`APS Kiosk su http://127.0.0.1:${config.port}`);
 
 async function stop() {
+  cameraController.abort();
   server.close();
   try {
     await plc.close();

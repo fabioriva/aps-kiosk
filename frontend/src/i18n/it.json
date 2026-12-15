@@ -11,6 +11,13 @@
     "network": "Configurazione di rete",
     "language": "Lingua"
   },
+  "camera": {
+    "title": "Camera",
+    "back": "Indietro",
+    "loading": "Apertura della camera…",
+    "preview": "Anteprima della camera in diretta",
+    "unavailable": "Camera non disponibile"
+  },
   "closeGate": {
     "closed": "Cancello chiuso, rilascia il pulsante",
     "closing": "Cancello in chiusura",
