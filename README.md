@@ -33,6 +33,11 @@ kiosk, apri uno di questi URL usando la porta configurata in `.env`.
 Con il PLC online sulla pagina 1, il kiosk riproduce `sotefin.mp4` in loop
 e senza audio, con l’invito a presentare la tessera.
 
+Con il rilevamento del movimento attivo in `aps-kiosk-picamera`, il video
+va in pausa dopo 30 secondi di quiete e riprende al primo movimento.
+L'invito a presentare la tessera resta visibile. Se la camera è indisponibile,
+il video continua a girare in loop.
+
 Copia il video in `frontend/public/sotefin.mp4` prima di eseguire
 `npm run build` sul sistema che prepara la build. In sviluppo Vite lo
 serve direttamente. Il file è escluso da Git. Se manca o non è riproducibile,
