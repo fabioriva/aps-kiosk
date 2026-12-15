@@ -1,0 +1,113 @@
+{
+  "app": {
+    "waiting": "Waiting for PLC",
+    "online": "PLC connected",
+    "offline": "PLC unreachable",
+    "http": "Local server unreachable",
+    "swipe": "Present your card",
+    "writeTag": "Write tag",
+    "page": "Step",
+    "card": "Card",
+    "network": "Network configuration",
+    "language": "Language"
+  },
+  "closeGate": {
+    "closed": "Gate closed, release the button",
+    "closing": "Gate closing",
+    "opening": "Gate opening",
+    "hold": "Press and hold the button to close",
+    "close": "Close",
+    "error": "Close command interrupted"
+  },
+  "confirmation": {
+    "questions": {
+      "areaClear": "Can you confirm that nobody is in the area or vehicle?",
+      "mirrorsFolded": "Can you confirm that the side mirrors are folded?",
+      "doorsAndBootClosed": "Can you confirm that the doors and boot are closed?"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "cancel": "Cancel",
+    "waiting": "Waiting for the PLC…",
+    "uncertain": "Cancel and present your card again to repeat the confirmations.",
+    "error": "The PLC did not acknowledge the answer."
+  },
+  "networkPin": {
+    "title": "Enter the network PIN",
+    "entered": "Digits entered",
+    "backspace": "Delete last digit",
+    "cancel": "Cancel",
+    "invalid": "Incorrect PIN.",
+    "locked": "Too many attempts. Try again in a minute.",
+    "unavailable": "Local access unavailable.",
+    "error": "Could not verify the PIN."
+  },
+  "network": {
+    "title": "Network configuration",
+    "interface": "Interface",
+    "profile": "Active profile",
+    "addresses": "IPv4 addresses and prefix",
+    "gateway": "Gateway",
+    "dns": "DNS servers",
+    "loading": "Reading network configuration…",
+    "error": "Network configuration unavailable",
+    "refresh": "Refresh",
+    "exit": "Exit",
+    "edit": "Edit",
+    "method": "IPv4 configuration",
+    "auto": "Automatic (DHCP)",
+    "manual": "Manual",
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "confirm": "Apply the Ethernet configuration?",
+    "saving": "Applying and checking PLC connection…",
+    "saved": "Configuration saved",
+    "applying": "Updating Ethernet configuration…",
+    "trial": "Confirm within {seconds} s to save the configuration.",
+    "keep": "Confirm and save",
+    "restore": "Restore",
+    "expired": "Time expired. Select Refresh to check the configuration.",
+    "invalid": "Check IPv4 addresses, prefixes and separators.",
+    "conflict": "The profile or page changed. Refresh the configuration.",
+    "restored": "NetworkManager restored the previous configuration.",
+    "saveError": "Could not save. Refresh to check the configuration.",
+    "clear": "Clear",
+    "backspace": "Delete last character",
+    "addressesHint": "e.g. 192.168.20.10/24",
+    "dnsHint": "Comma-separated IPv4 addresses",
+    "autoDns": "Leave blank to use DHCP DNS servers"
+  },
+  "outcome": {
+    "errors": {
+      "generic": "Error",
+      "invalidParkingId": "Invalid parking id",
+      "invalidCardNumber": "Invalid card number",
+      "cardAlreadyInOperation": "Card number already in operation",
+      "entryNotPermitted": "Entry not permitted",
+      "exitNotPermitted": "Exit not permitted",
+      "exitQueueFull": "Exit queue is full",
+      "cardInExitQueue": "Card {card} already in the exit queue",
+      "entryUnavailable": "System not available for entry",
+      "exitUnavailable": "System not available for exit",
+      "invalidPin": "Wrong pin code",
+      "questionsNotConfirmed": "Questions not confirmed",
+      "systemUnavailable": "System not available"
+    },
+    "successes": {
+      "generic": "Success",
+      "entryRequest": "Entry request",
+      "entryStarted": "Entry started",
+      "exitRequestConfirmed": "Exit request confirmed",
+      "entryInProgress": "Entry in progress",
+      "exitInProgress": "Exit in progress"
+    },
+    "unknown": "Status unavailable"
+  },
+  "pinPad": {
+    "title": "Enter the PIN",
+    "waiting": "Waiting for the PLC result…",
+    "uncertain": "Wait for the PLC to reset, then present your card again.",
+    "error": "The PLC did not acknowledge the key.",
+    "entered": "Digits entered"
+  }
+}

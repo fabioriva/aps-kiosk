@@ -1,63 +1,10 @@
 <script>
   import { onDestroy, tick, untrack } from 'svelte';
   import NetworkPin from './NetworkPin.svelte';
+  import { formatMessage, getMessages } from './i18n/index.js';
 
   let { locale, active, onExit, localChange = $bindable(false) } = $props();
-  const labels = {
-    it: {
-      title: 'Configurazione di rete',
-      interface: 'Interfaccia',
-      profile: 'Profilo attivo',
-      addresses: 'Indirizzi IPv4 e prefisso',
-      gateway: 'Gateway',
-      dns: 'Server DNS',
-      loading: 'Lettura configurazione di rete…',
-      error: 'Configurazione di rete non disponibile',
-      refresh: 'Aggiorna', exit: 'Esci',
-      edit: 'Modifica', method: 'Configurazione IPv4', auto: 'Automatica (DHCP)',
-      manual: 'Manuale', cancel: 'Annulla', apply: 'Applica',
-      confirm: 'Applicare la configurazione Ethernet?',
-      saving: 'Applicazione e verifica del PLC…', saved: 'Configurazione salvata',
-      applying: 'Configurazione Ethernet in corso…',
-      trial: 'Conferma entro {seconds} s per salvare la configurazione.',
-      keep: 'Conferma e salva', restore: 'Ripristina',
-      expired: 'Tempo scaduto. Verifica la configurazione con Aggiorna.',
-      invalid: 'Verifica indirizzi IPv4, prefissi e separatori.',
-      conflict: 'Profilo o pagina cambiati. Aggiorna la configurazione.',
-      restored: 'Configurazione precedente ripristinata da NetworkManager.',
-      saveError: 'Salvataggio non riuscito. Aggiorna per verificare la configurazione.',
-      clear: 'Svuota', backspace: 'Cancella ultimo carattere',
-      addressesHint: 'es. 192.168.20.10/24', dnsHint: 'IPv4 separati da virgole',
-      autoDns: 'Vuoto per usare i DNS del DHCP',
-    },
-    en: {
-      title: 'Network configuration',
-      interface: 'Interface',
-      profile: 'Active profile',
-      addresses: 'IPv4 addresses and prefix',
-      gateway: 'Gateway',
-      dns: 'DNS servers',
-      loading: 'Reading network configuration…',
-      error: 'Network configuration unavailable',
-      refresh: 'Refresh', exit: 'Exit',
-      edit: 'Edit', method: 'IPv4 configuration', auto: 'Automatic (DHCP)',
-      manual: 'Manual', cancel: 'Cancel', apply: 'Apply',
-      confirm: 'Apply the Ethernet configuration?',
-      saving: 'Applying and checking PLC connection…', saved: 'Configuration saved',
-      applying: 'Updating Ethernet configuration…',
-      trial: 'Confirm within {seconds} s to save the configuration.',
-      keep: 'Confirm and save', restore: 'Restore',
-      expired: 'Time expired. Select Refresh to check the configuration.',
-      invalid: 'Check IPv4 addresses, prefixes and separators.',
-      conflict: 'The profile or page changed. Refresh the configuration.',
-      restored: 'NetworkManager restored the previous configuration.',
-      saveError: 'Could not save. Refresh to check the configuration.',
-      clear: 'Clear', backspace: 'Delete last character',
-      addressesHint: 'e.g. 192.168.20.10/24', dnsHint: 'Comma-separated IPv4 addresses',
-      autoDns: 'Leave blank to use DHCP DNS servers',
-    },
-  };
-  let text = $derived(labels[locale]);
+  let text = $derived(getMessages(locale).network);
   let network = $state(null);
   let loading = $state(true);
   let failed = $state(false);
@@ -69,6 +16,7 @@
   let unlocked = $state(false);
   let askingSavePin = $state(false);
   let remaining = $state(0);
+  const trialMessage = $derived(formatMessage(text.trial, { seconds: remaining }));
   let countdown;
   const url = $derived(onExit ? '/api/kiosk/network?view=local' : '/api/kiosk/network');
   let result = $state('');
@@ -258,7 +206,7 @@
 {:else if askingSavePin && trialId}
   <NetworkPin {locale} disabled={!active || !remaining} onSubmit={pin => finishTrial(true, pin)}
     onCancel={() => askingSavePin = false}>
-    <p>{text.trial.replace('{seconds}', remaining)}</p>
+    <p>{trialMessage}</p>
   </NetworkPin>
 {:else}
 <section>
@@ -323,7 +271,7 @@
     {/if}
     <div class="actions">
       {#if trialId}
-        <p>{text.trial.replace('{seconds}', remaining)}</p>
+        <p>{trialMessage}</p>
         <button type="button" disabled={!active || !remaining} onclick={() => askingSavePin = true}>{text.keep}</button>
         <button type="button" disabled={!active} onclick={() => finishTrial(false)}>{text.restore}</button>
       {:else}

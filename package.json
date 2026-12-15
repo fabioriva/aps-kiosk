@@ -11,6 +11,7 @@
     "dev:api": "node --watch backend/server.js",
     "dev:ui": "vite",
     "build": "vite build",
+    "test": "node --test frontend/test/*.test.js",
     "start": "node backend/server.js"
   },
   "dependencies": {

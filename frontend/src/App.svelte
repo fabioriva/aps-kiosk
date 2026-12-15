@@ -8,6 +8,7 @@
   import Presentation from './Presentation.svelte';
   import italianFlag from './assets/flag-it.png';
   import britishFlag from './assets/flag-gb.png';
+  import { getMessages } from './i18n/index.js';
 
   const NETWORK_HOLD_MS = 3000;
   const languages = [
@@ -24,25 +25,11 @@
     waiting: 'PLC WAITING',
     http: 'SERVER OFFLINE',
   };
-  const messages = {
-    it: {
-      waiting: 'In attesa del PLC', online: 'PLC connesso', offline: 'PLC non raggiungibile',
-      http: 'Server locale non raggiungibile', swipe: 'Presenta la tessera',
-      writeTag: 'Scrittura tessera',
-      page: 'Passo', card: 'Tessera', network: 'Configurazione di rete', language: 'Lingua',
-    },
-    en: {
-      waiting: 'Waiting for PLC', online: 'PLC connected', offline: 'PLC unreachable',
-      http: 'Local server unreachable', swipe: 'Present your card',
-      writeTag: 'Write tag',
-      page: 'Step', card: 'Card', network: 'Network configuration', language: 'Language',
-    },
-  };
   let state = $state({ status: 'waiting', values: null });
   let logoUnavailable = $state(false);
   let locale = $state('it');
   let lastPlcLanguage;
-  let text = $derived(messages[locale]);
+  let text = $derived(getMessages(locale).app);
   let online = $derived(state.status === 'online');
   let localNetwork = $state(false);
   let localNetworkChange = $state(false);

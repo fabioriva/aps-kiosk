@@ -1,0 +1,113 @@
+{
+  "app": {
+    "waiting": "In attesa del PLC",
+    "online": "PLC connesso",
+    "offline": "PLC non raggiungibile",
+    "http": "Server locale non raggiungibile",
+    "swipe": "Presenta la tessera",
+    "writeTag": "Scrittura tessera",
+    "page": "Passo",
+    "card": "Tessera",
+    "network": "Configurazione di rete",
+    "language": "Lingua"
+  },
+  "closeGate": {
+    "closed": "Cancello chiuso, rilascia il pulsante",
+    "closing": "Cancello in chiusura",
+    "opening": "Cancello in apertura",
+    "hold": "Tieni premuto il pulsante per chiudere",
+    "close": "Chiudi",
+    "error": "Comando di chiusura interrotto"
+  },
+  "confirmation": {
+    "questions": {
+      "areaClear": "Confermi che non ci sia nessuno nell’area o nel veicolo?",
+      "mirrorsFolded": "Confermi che gli specchietti laterali siano chiusi?",
+      "doorsAndBootClosed": "Confermi che portiere e bagagliaio siano chiusi?"
+    },
+    "yes": "Sì",
+    "no": "No",
+    "cancel": "Annulla",
+    "waiting": "In attesa del PLC…",
+    "uncertain": "Annulla e ripresenta la tessera per ripetere le conferme.",
+    "error": "Il PLC non ha confermato la risposta."
+  },
+  "networkPin": {
+    "title": "Inserisci il PIN di rete",
+    "entered": "Cifre inserite",
+    "backspace": "Cancella ultima cifra",
+    "cancel": "Annulla",
+    "invalid": "PIN errato.",
+    "locked": "Troppi tentativi. Riprova tra un minuto.",
+    "unavailable": "Accesso locale non disponibile.",
+    "error": "Impossibile verificare il PIN."
+  },
+  "network": {
+    "title": "Configurazione di rete",
+    "interface": "Interfaccia",
+    "profile": "Profilo attivo",
+    "addresses": "Indirizzi IPv4 e prefisso",
+    "gateway": "Gateway",
+    "dns": "Server DNS",
+    "loading": "Lettura configurazione di rete…",
+    "error": "Configurazione di rete non disponibile",
+    "refresh": "Aggiorna",
+    "exit": "Esci",
+    "edit": "Modifica",
+    "method": "Configurazione IPv4",
+    "auto": "Automatica (DHCP)",
+    "manual": "Manuale",
+    "cancel": "Annulla",
+    "apply": "Applica",
+    "confirm": "Applicare la configurazione Ethernet?",
+    "saving": "Applicazione e verifica del PLC…",
+    "saved": "Configurazione salvata",
+    "applying": "Configurazione Ethernet in corso…",
+    "trial": "Conferma entro {seconds} s per salvare la configurazione.",
+    "keep": "Conferma e salva",
+    "restore": "Ripristina",
+    "expired": "Tempo scaduto. Verifica la configurazione con Aggiorna.",
+    "invalid": "Verifica indirizzi IPv4, prefissi e separatori.",
+    "conflict": "Profilo o pagina cambiati. Aggiorna la configurazione.",
+    "restored": "Configurazione precedente ripristinata da NetworkManager.",
+    "saveError": "Salvataggio non riuscito. Aggiorna per verificare la configurazione.",
+    "clear": "Svuota",
+    "backspace": "Cancella ultimo carattere",
+    "addressesHint": "es. 192.168.20.10/24",
+    "dnsHint": "IPv4 separati da virgole",
+    "autoDns": "Vuoto per usare i DNS del DHCP"
+  },
+  "outcome": {
+    "errors": {
+      "generic": "Errore",
+      "invalidParkingId": "Id parcheggio non valido",
+      "invalidCardNumber": "Numero di tessera non valido",
+      "cardAlreadyInOperation": "Numero di tessera già in operativa",
+      "entryNotPermitted": "Entrata non consentita",
+      "exitNotPermitted": "Uscita non consentita",
+      "exitQueueFull": "Coda di uscita piena",
+      "cardInExitQueue": "Tessera {card} nella coda di uscita",
+      "entryUnavailable": "Sistema non disponibile per l'entrata",
+      "exitUnavailable": "Sistema non disponibile per l'uscita",
+      "invalidPin": "Codice pin non valido",
+      "questionsNotConfirmed": "Domande non confermate",
+      "systemUnavailable": "Sistema non disponibile"
+    },
+    "successes": {
+      "generic": "Ok",
+      "entryRequest": "Richiesta di entrata",
+      "entryStarted": "Entrata iniziata",
+      "exitRequestConfirmed": "Richiesta di uscita confermata",
+      "entryInProgress": "Entrata in corso",
+      "exitInProgress": "Uscita in corso"
+    },
+    "unknown": "Esito non disponibile"
+  },
+  "pinPad": {
+    "title": "Inserisci il PIN",
+    "waiting": "In attesa dell’esito del PLC…",
+    "uncertain": "Attendi il reset del PLC e ripresenta la tessera.",
+    "error": "Il PLC non ha confermato il tasto.",
+    "entered": "Cifre inserite"
+  }
+}

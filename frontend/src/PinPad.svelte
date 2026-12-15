@@ -1,26 +1,11 @@
 <script>
   import PinKeys from './PinKeys.svelte';
+  import { getMessages } from './i18n/index.js';
 
   let { locale, uid, step } = $props();
 
   const keys = [...'123C456D789EA0BF'];
-  const messages = {
-    it: {
-      title: 'Inserisci il PIN',
-      waiting: 'In attesa dell’esito del PLC…',
-      uncertain: 'Attendi il reset del PLC e ripresenta la tessera.',
-      error: 'Il PLC non ha confermato il tasto.',
-      entered: 'Cifre inserite',
-    },
-    en: {
-      title: 'Enter the PIN',
-      waiting: 'Waiting for the PLC result…',
-      uncertain: 'Wait for the PLC to reset, then present your card again.',
-      error: 'The PLC did not acknowledge the key.',
-      entered: 'Digits entered',
-    },
-  };
-  let text = $derived(messages[locale]);
+  let text = $derived(getMessages(locale).pinPad);
   let acknowledged = $state(0);
   let current = $derived(step === null ? null : Math.max(step, acknowledged));
   let busy = $state(false);

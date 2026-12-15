@@ -1,43 +1,18 @@
 <script>
+  import { getMessages } from './i18n/index.js';
+
   let { locale, uid, step } = $props();
 
-  const messages = {
-    it: {
-      questions: [
-        'Confermi che non ci sia nessuno nell’area o nel veicolo?',
-        'Confermi che gli specchietti laterali siano chiusi?',
-        'Confermi che portiere e bagagliaio siano chiusi?',
-      ],
-      yes: 'Sì',
-      no: 'No',
-      cancel: 'Annulla',
-      waiting: 'In attesa del PLC…',
-      uncertain: 'Annulla e ripresenta la tessera per ripetere le conferme.',
-      error: 'Il PLC non ha confermato la risposta.',
-    },
-    en: {
-      questions: [
-        'Can you confirm that nobody is in the area or vehicle?',
-        'Can you confirm that the side mirrors are folded?',
-        'Can you confirm that the doors and boot are closed?',
-      ],
-      yes: 'Yes',
-      no: 'No',
-      cancel: 'Cancel',
-      waiting: 'Waiting for the PLC…',
-      uncertain: 'Cancel and present your card again to repeat the confirmations.',
-      error: 'The PLC did not acknowledge the answer.',
-    },
-  };
+  const questionKeys = ['areaClear', 'mirrorsFolded', 'doorsAndBootClosed'];
 
   let acknowledgedStep = $state(0);
   let busy = $state(false);
   let errorAt = $state(undefined);
-  let text = $derived(messages[locale]);
+  let text = $derived(getMessages(locale).confirmation);
   let current = $derived(step === null ? null : Math.max(step, acknowledgedStep));
 
   async function submit(answer) {
-    if (busy || current >= text.questions.length || (answer && current === null)) return;
+    if (busy || current >= questionKeys.length || (answer && current === null)) return;
     const submittedStep = current;
     busy = true;
     errorAt = undefined;
@@ -61,9 +36,9 @@
 
 <section>
   <h2 aria-live="polite">
-    {current === null ? text.uncertain : (text.questions[current] ?? text.waiting)}
+    {current === null ? text.uncertain : (text.questions[questionKeys[current]] ?? text.waiting)}
   </h2>
-  {#if current === null || current < text.questions.length}
+  {#if current === null || current < questionKeys.length}
     <div class="actions">
       <button type="button" class="no" disabled={busy} onclick={() => submit(false)}>
         {current === null ? text.cancel : text.no}

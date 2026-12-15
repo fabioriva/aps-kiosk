@@ -1,27 +1,10 @@
 <script>
   import { onDestroy } from 'svelte';
+  import { getMessages } from './i18n/index.js';
 
   let { locale, uid, closeMesg } = $props();
-  const messages = {
-    it: {
-      closed: 'Cancello chiuso, rilascia il pulsante',
-      closing: 'Cancello in chiusura',
-      opening: 'Cancello in apertura',
-      hold: 'Tieni premuto il pulsante per chiudere',
-      close: 'Chiudi',
-      error: 'Comando di chiusura interrotto',
-    },
-    en: {
-      closed: 'Gate closed, release the button',
-      closing: 'Gate closing',
-      opening: 'Gate opening',
-      hold: 'Press and hold the button to close',
-      close: 'Close',
-      error: 'Close command interrupted',
-    },
-  };
   const gateStates = { 1: 'closed', 3: 'closing', 4: 'opening' };
-  let text = $derived(messages[locale]);
+  let text = $derived(getMessages(locale).closeGate);
   let pressed = $state(false);
   let failed = $state(false);
   let active = null;

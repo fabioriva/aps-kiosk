@@ -1,65 +1,37 @@
 <script>
+  import { formatMessage, getMessages } from './i18n/index.js';
+
   let { locale, page, errorMesg, successMesg, card } = $props();
 
-  const catalogs = {
-    "it": {
-      "errors": [
-        "Errore",
-        "Id parcheggio non valido",
-        "Numero di tessera non valido",
-        "Numero di tessera già in operativa",
-        "Entrata non consentita",
-        "Uscita non consentita",
-        "Coda di uscita piena",
-        "Tessera {card} nella coda di uscita",
-        "Sistema non disponibile per l'entrata",
-        "Sistema non disponibile per l'uscita",
-        "Codice pin non valido",
-        "Domande non confermate",
-        "Sistema non disponibile"
-      ],
-      "successes": [
-        "Ok",
-        "Richiesta di entrata",
-        "Entrata iniziata",
-        "Uscita confermata",
-        "Entrata in corso",
-        "Uscita in corso"
-      ],
-      "unknown": "Esito non disponibile"
-    },
-    "en": {
-      "errors": [
-        "Error",
-        "Invalid parking id",
-        "Invalid card number",
-        "Card number already in operation",
-        "Entry not permitted",
-        "Exit not permitted",
-        "Exit queue is full",
-        "Card {card} already in the exit queue",
-        "System not available for entry",
-        "System not available for exit",
-        "Wrong pin code",
-        "Questions not confirmed",
-        "System not available"
-      ],
-      "successes": [
-        "Success",
-        "Entry request",
-        "Entry started",
-        "Exit started",
-        "Entry in progress",
-        "Exit in progress"
-      ],
-      "unknown": "Status unavailable"
-    }
+  const errorKeys = {
+    0: 'generic',
+    1: 'invalidParkingId',
+    2: 'invalidCardNumber',
+    3: 'cardAlreadyInOperation',
+    4: 'entryNotPermitted',
+    5: 'exitNotPermitted',
+    6: 'exitQueueFull',
+    7: 'cardInExitQueue',
+    8: 'entryUnavailable',
+    9: 'exitUnavailable',
+    10: 'invalidPin',
+    11: 'questionsNotConfirmed',
+    12: 'systemUnavailable',
   };
-  let catalog = $derived(catalogs[locale]);
+  const successKeys = {
+    0: 'generic',
+    1: 'entryRequest',
+    2: 'entryStarted',
+    3: 'exitRequestConfirmed',
+    4: 'entryInProgress',
+    5: 'exitInProgress',
+  };
+
+  let catalog = $derived(getMessages(locale).outcome);
   let isError = $derived(page === 4);
-  let success = $derived(catalog.successes[successMesg]);
+  let success = $derived(catalog.successes[successKeys[successMesg]]);
   let message = $derived(isError
-    ? (catalog.errors[errorMesg] ?? catalog.errors[0]).replace('{card}', String(card))
+    ? formatMessage(catalog.errors[errorKeys[errorMesg]] ?? catalog.errors.generic, { card })
     : success ?? catalog.unknown);
 </script>
 

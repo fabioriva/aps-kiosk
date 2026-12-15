@@ -1,21 +1,10 @@
 <script>
   import PinKeys from './PinKeys.svelte';
+  import { getMessages } from './i18n/index.js';
 
   let { locale, disabled, onSubmit, onCancel, children } = $props();
   const keys = [...'1234567890', '⌫'];
-  const messages = {
-    it: {
-      title: 'Inserisci il PIN di rete', entered: 'Cifre inserite', backspace: 'Cancella ultima cifra',
-      cancel: 'Annulla', invalid: 'PIN errato.', locked: 'Troppi tentativi. Riprova tra un minuto.',
-      unavailable: 'Accesso locale non disponibile.', error: 'Impossibile verificare il PIN.',
-    },
-    en: {
-      title: 'Enter the network PIN', entered: 'Digits entered', backspace: 'Delete last digit',
-      cancel: 'Cancel', invalid: 'Incorrect PIN.', locked: 'Too many attempts. Try again in a minute.',
-      unavailable: 'Local access unavailable.', error: 'Could not verify the PIN.',
-    },
-  };
-  let text = $derived(messages[locale]);
+  let text = $derived(getMessages(locale).networkPin);
   let digits = $state('');
   let busy = $state(false);
   let error = $state('');
