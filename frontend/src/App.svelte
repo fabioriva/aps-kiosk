@@ -106,7 +106,7 @@
 
 <svelte:window onblur={cancelNetworkHold} />
 
-<main>
+<main class:technical-view={localNetwork || state.values?.page === 11}>
   <header>
     <div>
       <h1>{state.kioskName ?? 'APS Kiosk'}</h1>

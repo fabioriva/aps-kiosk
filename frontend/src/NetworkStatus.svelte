@@ -291,7 +291,7 @@
         <dt>{text.dns}</dt><dd>{network.dns.join(', ') || '—'}</dd>
       </dl>
     {/if}
-    <div class="actions">
+    <div class="actions" class:menu-actions={onExit && !trialId}>
       {#if trialId}
         <p>{trialMessage}</p>
         <button type="button" disabled={!active || !remaining} onclick={() => askingSavePin = true}>{text.keep}</button>
@@ -305,7 +305,7 @@
           <button type="button" disabled={!active} onclick={openCamera}>{messages.camera.title}</button>
           <button type="button" disabled={!active || !accessPin}
             onclick={() => showRfid = true}>{messages.rfid.title}</button>
-          <button type="button" onclick={onExit}>{text.exit}</button>
+          <button class="exit" type="button" onclick={onExit}>{text.exit}</button>
         {/if}
       {/if}
     </div>
@@ -379,6 +379,15 @@
     gap: .5rem;
   }
   .actions p { width: 100%; margin: 0; }
+
+  .menu-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 1rem;
+  }
+
+  .menu-actions button { min-height: 3.5rem; }
+  .menu-actions .exit { grid-column: 1 / -1; }
 
   @media (max-width: 540px) {
     form { grid-template-columns: 1fr; }

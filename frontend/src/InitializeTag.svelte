@@ -98,5 +98,8 @@
     color: var(--text);
     font: inherit;
   }
-  button[aria-pressed='true'] { background: var(--control-pressed); }
+  button[aria-pressed='true'] {
+    background: var(--selected-background);
+    border-color: var(--selected-border);
+  }
 </style>
