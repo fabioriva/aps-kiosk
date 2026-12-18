@@ -93,7 +93,10 @@ Il lettore MFRC630 usa la stessa procedura per una MIFARE Classic 1K/4K
 vergine con chiavi di fabbrica e per una tessera già scritta con chiavi
 compatibili. Verifica la scrittura rileggendo il blocco 4. Il tag usato per
 l’inizializzazione viene gestito dal lettore e l’accesso ordinario riprende
-alla presentazione successiva.
+alla presentazione successiva. Il lettore può restare configurato con
+`ONLY_UID=false` e `VERIFICA_CARD=true` anche per inizializzare tessere
+vergini. Il kiosk usa il loro UID solo per una richiesta di inizializzazione
+attiva.
 
 ## Conferma di uscita
 

@@ -56,10 +56,12 @@ export function startRfidSocket(path, plc, canInitialize) {
       return { status: 200 };
     }
 
+    const candidate = Object.hasOwn(payload ?? {}, 'candidateUid');
+    const uid = candidate ? payload.candidateUid : payload?.uid;
     if (pending && !pending.sent) {
       if (!canInitialize()) {
         finish('conflict');
-      } else if (isTagUid(payload?.uid)) {
+      } else if (isTagUid(uid)) {
         pending.sent = true;
         clearTimeout(pending.timeout);
         pending.timeout = setTimeout(() => {
@@ -69,6 +71,8 @@ export function startRfidSocket(path, plc, canInitialize) {
         return { initialize: pending.code };
       }
     }
+
+    if (candidate) return { status: isTagUid(uid) ? 204 : 400 };
 
     try {
       const { status, body } = await acceptTag(plc, payload);
