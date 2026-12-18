@@ -1,6 +1,10 @@
+export function isTagUid(uid) {
+  return typeof uid === 'string' && /^(?:[0-9a-f]{2}){1,8}$/i.test(uid) && !/^0+$/.test(uid);
+}
+
 export async function acceptTag(plc, payload) {
   const { uid, data } = payload ?? {};
-  if (typeof uid !== 'string' || !/^(?:[0-9a-f]{2}){1,8}$/i.test(uid) || /^0+$/.test(uid)) {
+  if (!isTagUid(uid)) {
     return { status: 400, body: { written: false, message: 'Invalid tag UID' } };
   }
 

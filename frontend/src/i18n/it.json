@@ -49,6 +49,21 @@
     "unavailable": "Accesso locale non disponibile.",
     "error": "Impossibile verificare il PIN."
   },
+  "rfid": {
+    "title": "Inizializza tessera",
+    "parkId": "Codice parcheggio",
+    "tagNr": "Numero tessera",
+    "backspace": "Cancella cifra",
+    "back": "Indietro",
+    "prepare": "Compila i due campi e tieni la tessera lontana dal lettore.",
+    "present": "Presenta una sola tessera entro 15 secondi e tienila ferma fino all’esito.",
+    "written": "Tessera inizializzata e verificata.",
+    "unverified": "Scrittura non verificata. Controlla la tessera prima di riprovare.",
+    "conflict": "Inizializzazione già in corso o menu tecnico indisponibile.",
+    "unavailable": "Lettore RFID indisponibile.",
+    "denied": "Accesso negato. Rientra nel menu tecnico.",
+    "timeout": "Nessuna tessera rilevata entro 15 secondi."
+  },
   "network": {
     "title": "Configurazione di rete",
     "interface": "Interfaccia",

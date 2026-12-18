@@ -1,6 +1,7 @@
 <script>
   import { onDestroy, tick, untrack } from 'svelte';
   import CameraPreview from './CameraPreview.svelte';
+  import InitializeTag from './InitializeTag.svelte';
   import NetworkPin from './NetworkPin.svelte';
   import { formatMessage, getMessages } from './i18n/index.js';
 
@@ -17,6 +18,7 @@
   let accessPin = $state('');
   let unlocked = $state(false);
   let showCamera = $state(false);
+  let showRfid = $state(false);
   let askingSavePin = $state(false);
   let remaining = $state(0);
   const trialMessage = $derived(formatMessage(text.trial, { seconds: remaining }));
@@ -201,6 +203,7 @@
   $effect(() => {
     if (!active) {
       showCamera = false;
+      showRfid = false;
       return;
     }
     untrack(() => {
@@ -218,6 +221,8 @@
 
 {#if onExit && !unlocked}
   <NetworkPin {locale} disabled={!active} onSubmit={unlock} onCancel={onExit} />
+{:else if showRfid && active}
+  <InitializeTag {locale} pin={accessPin} onBack={() => showRfid = false} />
 {:else if showCamera && active}
   <CameraPreview {locale} pin={accessPin} onBack={() => showCamera = false} />
 {:else if askingSavePin && trialId}
@@ -298,6 +303,8 @@
         {/if}
         {#if onExit}
           <button type="button" disabled={!active} onclick={openCamera}>{messages.camera.title}</button>
+          <button type="button" disabled={!active || !accessPin}
+            onclick={() => showRfid = true}>{messages.rfid.title}</button>
           <button type="button" onclick={onExit}>{text.exit}</button>
         {/if}
       {/if}

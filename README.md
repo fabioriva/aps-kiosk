@@ -81,6 +81,20 @@ il tag precedente e `503` quando la scrittura è indisponibile.
 Dopo una disconnessione il kiosk si ricollega per ricevere le nuove letture.
 Per il collaudo presenta una tessera e verifica il cambio di stato deciso dal PLC.
 
+### Inizializza tessera
+
+Apri il menu tecnico con la pressione di 3 secondi e il PIN. Seleziona
+**Inizializza tessera**, inserisci il codice parcheggio di due cifre e il
+numero tessera di quattro cifre, inclusi gli eventuali zeri iniziali.
+Premi **Inizializza tessera**, poi presenta una sola tessera entro 15 secondi
+e tienila ferma fino all’esito.
+
+Il lettore MFRC630 usa la stessa procedura per una MIFARE Classic 1K/4K
+vergine con chiavi di fabbrica e per una tessera già scritta con chiavi
+compatibili. Verifica la scrittura rileggendo il blocco 4. Il tag usato per
+l’inizializzazione viene gestito dal lettore e l’accesso ordinario riprende
+alla presentazione successiva.
+
 ## Conferma di uscita
 
 Alla pagina PLC 7, il kiosk presenta le tre domande di conferma. Il backend

@@ -21,7 +21,26 @@ app.get('/api/kiosk/state', (_request, response) => {
 });
 app.use('/api/kiosk/network', createNetworkRouter(config, plc, localAccess));
 app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal));
-const stopRfid = config.rfidSocket ? startRfidSocket(config.rfidSocket, plc) : undefined;
+const rfid = config.rfidSocket
+  ? startRfidSocket(config.rfidSocket, plc, localAccess.localViewAvailable)
+  : undefined;
+app.post('/api/kiosk/rfid/initialize', express.json({ limit: '1kb' }), async (request, response) => {
+  response.set('Cache-Control', 'no-store');
+  const pinStatus = localAccess.pinStatus(request);
+  if (pinStatus !== 200) return response.sendStatus(pinStatus);
+  if (!localAccess.localViewAvailable()) return response.sendStatus(409);
+
+  const { parkId, tagNr } = request.body ?? {};
+  if (typeof parkId !== 'string' || !/^\d{2}$/.test(parkId)
+      || typeof tagNr !== 'string' || !/^\d{4}$/.test(tagNr)) return response.sendStatus(400);
+
+  const controller = new AbortController();
+  response.once('close', () => controller.abort());
+  const result = await rfid?.initialize(`F${parkId}${tagNr}E`, controller.signal) ?? 'unavailable';
+  if (response.destroyed) return;
+  const status = { written: 200, conflict: 409, unverified: 422, unavailable: 503, timeout: 504 }[result];
+  return response.status(status).json({ result });
+});
 app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {
   const { answer, step, uid } = request.body ?? {};
   if (typeof answer !== 'boolean' || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)
@@ -80,7 +99,7 @@ app.use(express.static(fileURLToPath(new URL('../frontend/dist/', import.meta.ur
 console.log(`APS Kiosk su http://127.0.0.1:${config.port}`);
 
 async function stop() {
-  stopRfid?.();
+  rfid?.stop();
   cameraController.abort();
   server.close();
   try {

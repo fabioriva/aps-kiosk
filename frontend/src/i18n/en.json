@@ -49,6 +49,21 @@
     "unavailable": "Local access unavailable.",
     "error": "Could not verify the PIN."
   },
+  "rfid": {
+    "title": "Initialize card",
+    "parkId": "Parking code",
+    "tagNr": "Card number",
+    "backspace": "Delete digit",
+    "back": "Back",
+    "prepare": "Fill in both fields and keep the card away from the reader.",
+    "present": "Present one card within 15 seconds and hold it still until the result appears.",
+    "written": "Card initialized and verified.",
+    "unverified": "Write could not be verified. Check the card before trying again.",
+    "conflict": "Initialization is already in progress or the service menu is unavailable.",
+    "unavailable": "RFID reader unavailable.",
+    "denied": "Access denied. Reopen the service menu.",
+    "timeout": "No card detected within 15 seconds."
+  },
   "network": {
     "title": "Network configuration",
     "interface": "Interface",
