@@ -7,6 +7,7 @@ import { createLocalAccess } from './local-access.js';
 import { createNetworkRouter } from './network-router.js';
 import { startPlc } from './plc.js';
 import { createTagRouter } from './tag.js';
+import { startRfidSocket } from './rfid-socket.js';
 
 const config = readConfig();
 const app = express();
@@ -21,7 +22,8 @@ app.get('/api/kiosk/state', (_request, response) => {
 });
 app.use('/api/kiosk/network', createNetworkRouter(config, plc, localAccess));
 app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal));
-app.use('/api/kiosk', createTagRouter(plc));
+const stopRfid = config.rfidSocket ? startRfidSocket(config.rfidSocket, plc) : undefined;
+if (!config.rfidSocket) app.use('/api/kiosk', createTagRouter(plc));
 app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {
   const { answer, step, uid } = request.body ?? {};
   if (typeof answer !== 'boolean' || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)
@@ -80,6 +82,7 @@ app.use(express.static(fileURLToPath(new URL('../frontend/dist/', import.meta.ur
 console.log(`APS Kiosk su http://127.0.0.1:${config.port}`);
 
 async function stop() {
+  stopRfid?.();
   cameraController.abort();
   server.close();
   try {

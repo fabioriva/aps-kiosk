@@ -47,9 +47,14 @@ export function readConfig() {
   }
 
   const pin = process.env.NETWORK_PIN ?? '';
+  const rfidSocket = process.env.RFID_SOCKET?.trim();
+  if (rfidSocket && (!rfidSocket.startsWith('/') || Buffer.byteLength(rfidSocket) > 107)) {
+    throw new Error('RFID_SOCKET deve essere un percorso assoluto di massimo 107 byte');
+  }
 
   return {
     ip,
+    rfidSocket,
     kioskName: process.env.KIOSK?.trim() || 'APS Kiosk',
     networkInterface,
     networkEdit: process.env.NETWORK_EDIT === '1',

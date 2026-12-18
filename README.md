@@ -60,6 +60,34 @@ Per il collaudo usa una tessera di prova e verifica il cambio di stato sulla
 pagina. La risposta HTTP conferma la scrittura, mentre l’esito dell’accesso
 arriva dallo stato PLC.
 
+### Lettura RFID via socket Unix
+
+Esegui i due processi con lo stesso utente. Crea la directory del socket
+con permessi privati e imposta lo stesso percorso assoluto nei due processi.
+Esempio per l’utente `admin` sulla Pi.
+
+```sh
+install -d -m 700 "$HOME/.local/run/aps-kiosk-rfid"
+```
+
+In `aps-kiosk/.env`:
+
+```dotenv
+RFID_SOCKET=/home/admin/.local/run/aps-kiosk-rfid/reader.sock
+```
+
+Dopo aver ricompilato il lettore con `make`, avvia o aggiorna i processi PM2.
+
+```sh
+RFID_SOCKET="$HOME/.local/run/aps-kiosk-rfid/reader.sock" pm2 restart aps-kiosk-rfid --update-env
+pm2 restart aps-kiosk
+```
+
+Con `RFID_SOCKET` vuoto in entrambi i processi, il lettore usa HTTP.
+In modalità socket, il lettore invia una riga JSON con `uid` e `data`.
+Il kiosk risponde con una riga JSON dopo la gestione PLC. Dopo una
+disconnessione il kiosk si ricollega e il lettore invia le nuove letture.
+
 ## Conferma di uscita
 
 Alla pagina PLC 7, il kiosk presenta le tre domande di conferma. Il backend
