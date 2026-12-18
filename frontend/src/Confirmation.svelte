@@ -6,7 +6,8 @@
   const questionKeys = ['areaClear', 'mirrorsFolded', 'doorsAndBootClosed'];
 
   let acknowledgedStep = $state(0);
-  let busy = $state(false);
+  let pendingAnswer = $state(null);
+  const busy = $derived(pendingAnswer !== null);
   let errorAt = $state(undefined);
   let text = $derived(getMessages(locale).confirmation);
   let current = $derived(step === null ? null : Math.max(step, acknowledgedStep));
@@ -14,7 +15,7 @@
   async function submit(answer) {
     if (busy || current >= questionKeys.length || (answer && current === null)) return;
     const submittedStep = current;
-    busy = true;
+    pendingAnswer = answer;
     errorAt = undefined;
     try {
       const response = await fetch('/api/kiosk/confirm', {
@@ -29,7 +30,7 @@
     } catch {
       errorAt = submittedStep;
     } finally {
-      busy = false;
+      pendingAnswer = null;
     }
   }
 </script>
@@ -40,11 +41,11 @@
   </h2>
   {#if current === null || current < questionKeys.length}
     <div class="actions">
-      <button type="button" class="no" disabled={busy} onclick={() => submit(false)}>
+      <button type="button" class="no" class:pending={pendingAnswer === false} disabled={busy} onclick={() => submit(false)}>
         {current === null ? text.cancel : text.no}
       </button>
       {#if current !== null}
-        <button type="button" class="yes" disabled={busy} onclick={() => submit(true)}>
+        <button type="button" class="yes" class:pending={pendingAnswer === true} disabled={busy} onclick={() => submit(true)}>
           {text.yes}
         </button>
       {/if}
@@ -88,7 +89,11 @@
 
   .no { background: var(--reject-background); }
   .yes { background: var(--accept-background); }
-  button:disabled { opacity: .55; }
+  button:enabled:active, button.pending {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px 0 rgb(0 0 0 / .3);
+    filter: brightness(1.25);
+  }
 
   p {
     color: var(--status-warning);

@@ -11,7 +11,7 @@
     {#if count < 3 || (busy && deleteLabel)}
       <div class="keys" class:decimal={Boolean(deleteLabel)}>
         {#each keys as key (key)}
-          <button type="button" disabled={busy} aria-label={key === '⌫' ? deleteLabel : undefined}
+          <button type="button" class="pin-key" disabled={busy} aria-label={key === '⌫' ? deleteLabel : undefined}
             onclick={() => onKey(key)}>{key}</button>
         {/each}
       </div>
@@ -63,7 +63,9 @@
     touch-action: manipulation;
   }
 
-  button:active { background: var(--control-pressed); }
-  button:disabled { opacity: .65; }
+  button:enabled:active {
+    background: var(--control-pressed);
+    transform: translateY(2px);
+  }
   .error { color: var(--status-warning); }
 </style>

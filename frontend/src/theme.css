@@ -75,6 +75,6 @@
   outline-offset: 2px;
 }
 
-.technical-view > section button:disabled {
+.technical-view > section button:disabled:not(.pin-key) {
   opacity: .55;
 }
