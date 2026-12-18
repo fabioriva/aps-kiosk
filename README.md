@@ -1,7 +1,7 @@
 # APS Kiosk
 
-Express espone lo stato del PLC su `GET /api/kiosk/state`, riceve le letture
-RFID su `POST /api/kiosk/tag` e serve la build statica Svelte in produzione.
+Express espone lo stato del PLC su `GET /api/kiosk/state` e serve la build
+statica Svelte in produzione. Il backend riceve le letture RFID via socket Unix.
 
 Richiede Node.js 22.12+ della serie 22 oppure Node.js 24 o successivo.
 Imposta `IP`, `RACK`, `SLOT`, `DB_NR` e `DB_START` in `.env` usando
@@ -45,22 +45,9 @@ la pagina mostra comunque l’invito a presentare la tessera.
 
 ## RFID
 
-Se il lettore usa `localhost:3000`, imposta `PORT=3000` e punta Chromium
-a `http://127.0.0.1:3000`. Copia dal kiosk esistente gli offset in byte
-`OFFSET_UID` (8 byte), `OFFSET_DATA` (4 byte per le tessere con dati) e
-`OFFSET_BITS` (bit 0 del watchdog). Con `OFFSET_UID` vuoto la rotta RFID
-risponde con `503`.
-
-Il lettore invia JSON con `uid` e `data`. Il valore `"00000000"` in `data`
-indica una lettura di solo UID, come un campo vuoto o assente. L’API risponde
-`200` quando ha scritto l’UID sul PLC, `400` per input non valido, `409` se il PLC
-sta ancora elaborando il tag precedente e `503` se la scrittura non è disponibile.
-
-Per il collaudo usa una tessera di prova e verifica il cambio di stato sulla
-pagina. La risposta HTTP conferma la scrittura, mentre l’esito dell’accesso
-arriva dallo stato PLC.
-
-### Lettura RFID via socket Unix
+Copia dal kiosk esistente gli offset in byte `OFFSET_UID` (8 byte),
+`OFFSET_DATA` (4 byte per le tessere con dati) e `OFFSET_BITS` (bit 0 del
+watchdog). Con `OFFSET_UID` vuoto la scrittura RFID è indisponibile.
 
 Esegui i due processi con lo stesso utente. Crea la directory del socket
 con permessi privati e imposta lo stesso percorso assoluto nei due processi.
@@ -76,17 +63,23 @@ In `aps-kiosk/.env`:
 RFID_SOCKET=/home/admin/.local/run/aps-kiosk-rfid/reader.sock
 ```
 
-Dopo aver ricompilato il lettore con `make`, avvia o aggiorna i processi PM2.
+Per aggiornare i processi PM2 già registrati, ricompila prima il lettore con `make`.
 
 ```sh
 RFID_SOCKET="$HOME/.local/run/aps-kiosk-rfid/reader.sock" pm2 restart aps-kiosk-rfid --update-env
 pm2 restart aps-kiosk
 ```
 
-Con `RFID_SOCKET` vuoto in entrambi i processi, il lettore usa HTTP.
-In modalità socket, il lettore invia una riga JSON con `uid` e `data`.
-Il kiosk risponde con una riga JSON dopo la gestione PLC. Dopo una
-disconnessione il kiosk si ricollega e il lettore invia le nuove letture.
+Con `RFID_SOCKET` vuoto in `aps-kiosk/.env` il kiosk si avvia con RFID
+disabilitato. Il processo del lettore richiede la variabile per avviarsi.
+
+Il lettore invia una riga JSON con `uid` e `data`. Il valore `"00000000"` in
+`data`, come un campo vuoto o assente, indica una lettura di solo UID.
+Il riscontro JSON del kiosk contiene `status` con valore `200` a scrittura
+avvenuta, `400` per input non valido, `409` se il PLC sta ancora elaborando
+il tag precedente e `503` quando la scrittura è indisponibile.
+Dopo una disconnessione il kiosk si ricollega per ricevere le nuove letture.
+Per il collaudo presenta una tessera e verifica il cambio di stato deciso dal PLC.
 
 ## Conferma di uscita
 
@@ -191,15 +184,15 @@ effettiva del kiosk.
 
 Tieni `aps-kiosk` e `aps-kiosk-rfid` nella stessa directory padre. Compila il
 frontend con `npm ci && npm run build` e il lettore con `make` nella rispettiva
-repo. In `aps-kiosk/.env` usa la porta del lettore compilato (`9999` nel
-sorgente RFID pubblicato).
+repo. Crea la directory del socket e configura `RFID_SOCKET` in
+`aps-kiosk/.env` come descritto nella sezione RFID.
 
 Usa lo stesso utente Linux con cui hai collaudato l’accesso al lettore.
 Termina eventuali istanze avviate a mano, poi esegui da `aps-kiosk`:
 
 ```sh
 npm install --global pm2
-pm2 start ecosystem.config.cjs
+RFID_SOCKET="$HOME/.local/run/aps-kiosk-rfid/reader.sock" pm2 start ecosystem.config.cjs
 pm2 status
 ```
 
@@ -218,6 +211,6 @@ configurazione aggiornata e salva la lista:
 
 ```sh
 pm2 delete aps-kiosk aps-kiosk-rfid
-pm2 start ecosystem.config.cjs
+RFID_SOCKET="$HOME/.local/run/aps-kiosk-rfid/reader.sock" pm2 start ecosystem.config.cjs
 pm2 save
 ```

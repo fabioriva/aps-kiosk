@@ -1,5 +1,3 @@
-import express from 'express';
-
 export async function acceptTag(plc, payload) {
   const { uid, data } = payload ?? {};
   if (typeof uid !== 'string' || !/^(?:[0-9a-f]{2}){1,8}$/i.test(uid) || /^0+$/.test(uid)) {
@@ -26,13 +24,4 @@ export async function acceptTag(plc, payload) {
     return { status: 503, body: { written: false, message: 'PLC write unavailable' } };
   }
   return { status: 200, body: { uid, data, written: true } };
-}
-
-export function createTagRouter(plc) {
-  const router = express.Router();
-  router.post('/tag', express.json({ limit: '1kb' }), async (request, response) => {
-    const { status, body } = await acceptTag(plc, request.body);
-    return response.status(status).json(body);
-  });
-  return router;
 }
