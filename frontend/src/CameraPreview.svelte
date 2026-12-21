@@ -63,6 +63,7 @@
   img {
     width: min(100%, 640px, 72vh);
     height: auto;
+    transform: scaleX(-1);
   }
 
   button {
