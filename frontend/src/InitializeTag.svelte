@@ -41,6 +41,11 @@
       });
       const status = { 401: 'denied', 403: 'denied', 409: 'conflict', 429: 'denied' }[response.status];
       result = status ? { result: status } : await response.json();
+      if (response.ok && operation === 'initialize' && result?.result === 'written') {
+        parkId = '';
+        tagNr = '';
+        field = 'parkId';
+      }
     } catch {
       if (!controller.signal.aborted) result = { result: failure };
     } finally {
