@@ -48,12 +48,12 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
   if (canRecognize) {
     router.post('/face/:operation', express.json({ limit: '128b' }), async (request, response) => {
       const { operation } = request.params;
-      const enroll = operation === 'enroll';
-      if (!enroll && operation !== 'recognize') return response.sendStatus(404);
+      const manageProfile = operation === 'enroll' || operation === 'remove';
+      if (!manageProfile && operation !== 'recognize') return response.sendStatus(404);
       if (!fromKiosk(request)) return response.sendStatus(403);
 
       const { userId } = request.body ?? {};
-      if (enroll) {
+      if (manageProfile) {
         if (!localViewAvailable()) return response.sendStatus(409);
         const status = pinStatus(request);
         if (status !== 200) return response.sendStatus(status);
@@ -68,17 +68,19 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
         const camera = await fetch(`${CAMERA_URL}/face/${operation}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-APS-Face': '1' },
-          body: JSON.stringify(enroll ? { userId } : {}),
+          body: JSON.stringify(manageProfile ? { userId } : {}),
           redirect: 'error',
           signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(FACE_TIMEOUT_MS)]),
         });
         if (camera.ok) {
           const { state, userId: matched } = await camera.json();
-          if (!response.destroyed && (enroll ? localViewAvailable() : canRecognize())) {
-            if (!enroll && state === 'matched' && typeof matched === 'string' && USER_ID.test(matched)) {
+          if (!response.destroyed && (manageProfile ? localViewAvailable() : canRecognize())) {
+            if (!manageProfile && state === 'matched' && typeof matched === 'string' && USER_ID.test(matched)) {
               return response.json({ state, userId: matched });
             }
-            if (FACE_STATES.has(state) || (enroll && ['enrolled', 'duplicate', 'full'].includes(state))) {
+            const profileStates = operation === 'remove' ? ['removed', 'missing']
+              : operation === 'enroll' ? ['enrolled', 'duplicate', 'full'] : [];
+            if (FACE_STATES.has(state) || profileStates.includes(state)) {
               return response.json({ state });
             }
           }

@@ -203,9 +203,13 @@ operativa, il kiosk chiude l'anteprima e segue il PLC.
 
 Avvia `aps-kiosk-picamera` con la funzione facciale abilitata come
 descritto nel suo README e imposta `FACE_ID=1` in `.env` del kiosk.
-Dal menu tecnico, entra con `NETWORK_PIN`, apri **Registra volto**, scegli
+Dal menu tecnico, entra con `NETWORK_PIN`, apri **Profili facciali**, scegli
 un codice di prova da una a otto cifre e premi **Acquisisci volto**.
 Torna alla pagina 1 e premi **Prova riconoscimento facciale**.
+
+Per eliminare un solo profilo, torna in **Profili facciali**, digita il
+codice utente e conferma **Rimuovi profilo**. Il codice è subito disponibile
+per una nuova registrazione.
 
 Il prototipo mostra l'esito a schermo e non scrive sul PLC. Usa solo
 persone informate che partecipano al collaudo. Verifica persone registrate

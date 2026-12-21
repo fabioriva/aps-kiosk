@@ -7,7 +7,9 @@
   const keys = [...'1234567890', '⌫'];
   const controller = new AbortController();
   let userId = $state('');
-  let busy = $state(false);
+  let confirming = $state(false);
+  let pendingOperation = $state(null);
+  const busy = $derived(pendingOperation !== null);
   let outcome = $state(null);
   let expiry;
 
@@ -16,13 +18,15 @@
     outcome = null;
   }
 
-  async function capture() {
+  async function operate(operation) {
     if (busy || (onBack && !userId)) return;
+    if (operation === 'remove' && !confirming) return;
     clearTimeout(expiry);
-    busy = true;
+    confirming = false;
+    pendingOperation = operation;
     outcome = null;
     try {
-      const response = await fetch(`/api/kiosk/camera/face/${onBack ? 'enroll' : 'recognize'}`, {
+      const response = await fetch(`/api/kiosk/camera/face/${operation}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -36,14 +40,14 @@
       else if (!response.ok) outcome = { state: 'unavailable' };
       else outcome = await response.json();
 
-      if (outcome.state === 'enrolled') userId = '';
+      if (outcome.state === 'enrolled' || outcome.state === 'removed') userId = '';
       if (!onBack && !controller.signal.aborted) {
         expiry = setTimeout(() => outcome = null, 5000);
       }
     } catch {
       if (!controller.signal.aborted) outcome = { state: 'unavailable' };
     } finally {
-      busy = false;
+      pendingOperation = null;
     }
   }
 
@@ -59,24 +63,35 @@
     <p>{text.userId} <strong>{userId || '—'}</strong></p>
     <div class="keys">
       {#each keys as key (key)}
-        <button type="button" disabled={busy} aria-label={key === '⌫' ? text.backspace : undefined}
+        <button type="button" disabled={busy || confirming} aria-label={key === '⌫' ? text.backspace : undefined}
           onclick={() => type(key)}>{key}</button>
       {/each}
     </div>
   {/if}
 
-  <div class="actions">
-    <button type="button" disabled={busy || (onBack && !userId)} onclick={capture}>
-      {onBack ? text.enroll : text.recognize}
-    </button>
-    {#if onBack}
-      <button type="button" disabled={busy} onclick={onBack}>{text.back}</button>
-    {/if}
-  </div>
+  {#if confirming}
+    <p>{formatMessage(text.confirmRemoval, { id: userId })}</p>
+    <div class="actions">
+      <button type="button" onclick={() => operate('remove')}>{text.remove}</button>
+      <button type="button" onclick={() => confirming = false}>{text.cancel}</button>
+    </div>
+  {:else}
+    <div class="actions">
+      <button type="button" disabled={busy || (onBack && !userId)}
+        onclick={() => operate(onBack ? 'enroll' : 'recognize')}>
+        {onBack ? text.enroll : text.recognize}
+      </button>
+      {#if onBack}
+        <button type="button" disabled={busy || !userId}
+          onclick={() => { outcome = null; confirming = true; }}>{text.remove}</button>
+        <button type="button" disabled={busy} onclick={onBack}>{text.back}</button>
+      {/if}
+    </div>
+  {/if}
 
   <p class="result" role="status">
     {#if busy}
-      {text.capturing}
+      {pendingOperation === 'remove' ? text.removing : text.capturing}
     {:else if outcome?.state === 'matched'}
       {formatMessage(text.matched, { id: outcome.userId })}
     {:else if outcome}
