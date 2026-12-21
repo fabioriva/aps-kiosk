@@ -98,6 +98,12 @@ alla presentazione successiva. Il lettore può restare configurato con
 vergini. Il kiosk usa il loro UID solo per una richiesta di inizializzazione
 attiva.
 
+Dalla stessa schermata, premi **Verifica tessera** e presenta una tessera
+entro 15 secondi. Il kiosk mostra il codice parcheggio e il numero tessera
+oppure indica se è vergine, il codice è danneggiato o la lettura non
+è riuscita. L’esito resta nella schermata RFID. La verifica non scrive
+sulla tessera e non inoltra la lettura al PLC.
+
 ## Conferma di uscita
 
 Alla pagina PLC 7, il kiosk presenta le tre domande di conferma. Il backend

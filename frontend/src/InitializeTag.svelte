@@ -10,7 +10,7 @@
   let tagNr = $state('');
   let field = $state('parkId');
   let busy = $state(false);
-  let result = $state('');
+  let result = $state(null);
   const ready = $derived(/^\d{2}$/.test(parkId) && /^\d{4}$/.test(tagNr));
 
   function type(key) {
@@ -23,31 +23,34 @@
     } else tagNr = next;
   }
 
-  async function initialize(event) {
-    event.preventDefault();
-    if (busy || !ready) return;
+  async function operate(operation, values) {
+    if (busy) return;
     busy = true;
-    result = '';
+    result = null;
+    const failure = operation === 'inspect' ? 'unreadable' : 'unverified';
     try {
-      const response = await fetch('/api/kiosk/rfid/initialize', {
+      const response = await fetch(`/api/kiosk/rfid/${operation}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-APS-Network': '1',
           'X-APS-Network-PIN': pin,
         },
-        body: JSON.stringify({ parkId, tagNr }),
+        body: JSON.stringify(values),
         signal: controller.signal,
       });
-      result = {
-        200: 'written', 401: 'denied', 403: 'denied', 409: 'conflict',
-        422: 'unverified', 429: 'denied', 503: 'unavailable', 504: 'timeout',
-      }[response.status] ?? 'unverified';
+      const status = { 401: 'denied', 403: 'denied', 409: 'conflict', 429: 'denied' }[response.status];
+      result = status ? { result: status } : await response.json();
     } catch {
-      if (!controller.signal.aborted) result = 'unverified';
+      if (!controller.signal.aborted) result = { result: failure };
     } finally {
       busy = false;
     }
+  }
+
+  function initialize(event) {
+    event.preventDefault();
+    if (ready) void operate('initialize', { parkId, tagNr });
   }
 
   onDestroy(() => controller.abort());
@@ -72,10 +75,19 @@
         {/each}
       </div>
     </fieldset>
-    <p role="status">{busy ? text.present : result ? text[result] : text.prepare}</p>
+    <p role="status">
+      {#if busy}
+        {text.present}
+      {:else if result?.result === 'formatted'}
+        {text.parkId} <b>{result.parkId}</b> · {text.tagNr} <b>{result.tagNr}</b>
+      {:else}
+        {result ? text[result.result] : text.prepare}
+      {/if}
+    </p>
     <div class="actions">
       <button type="submit" disabled={busy || !ready}>{text.title}</button>
-      <button type="button" disabled={busy} onclick={onBack}>{text.back}</button>
+      <button type="button" disabled={busy} onclick={() => operate('inspect')}>{text.inspect}</button>
+      <button class="back" type="button" disabled={busy} onclick={onBack}>{text.back}</button>
     </div>
   </form>
 </section>
@@ -86,6 +98,7 @@
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .fields, .keys, .actions { display: grid; gap: .5rem; }
   .fields, .actions { grid-template-columns: repeat(2, 1fr); }
+  .back { grid-column: 1 / -1; }
   .keys { grid-template-columns: repeat(3, 1fr); margin-top: .5rem; }
   .keys button:nth-last-child(2) { grid-column: 2; }
   strong { display: block; font-size: 1.4em; }

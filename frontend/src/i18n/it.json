@@ -58,8 +58,12 @@
     "prepare": "Compila i due campi e tieni la tessera lontana dal lettore.",
     "present": "Presenta una sola tessera entro 15 secondi e tienila ferma fino all’esito.",
     "written": "Tessera inizializzata e verificata.",
+    "inspect": "Verifica tessera",
+    "blank": "Tessera vergine.",
+    "damaged": "Il codice della tessera è danneggiato.",
+    "unreadable": "Impossibile leggere il blocco dati della tessera.",
     "unverified": "Scrittura non verificata. Controlla la tessera prima di riprovare.",
-    "conflict": "Inizializzazione già in corso o menu tecnico indisponibile.",
+    "conflict": "Operazione RFID già in corso o menu tecnico indisponibile.",
     "unavailable": "Lettore RFID indisponibile.",
     "denied": "Accesso negato. Rientra nel menu tecnico.",
     "timeout": "Nessuna tessera rilevata entro 15 secondi."

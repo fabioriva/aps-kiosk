@@ -24,22 +24,31 @@ app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.si
 const rfid = config.rfidSocket
   ? startRfidSocket(config.rfidSocket, plc, localAccess.localViewAvailable)
   : undefined;
-app.post('/api/kiosk/rfid/initialize', express.json({ limit: '1kb' }), async (request, response) => {
+app.post('/api/kiosk/rfid/:operation', express.json({ limit: '1kb' }), async (request, response) => {
+  const { operation } = request.params;
+  if (operation !== 'initialize' && operation !== 'inspect') return response.sendStatus(404);
   response.set('Cache-Control', 'no-store');
   const pinStatus = localAccess.pinStatus(request);
   if (pinStatus !== 200) return response.sendStatus(pinStatus);
   if (!localAccess.localViewAvailable()) return response.sendStatus(409);
 
-  const { parkId, tagNr } = request.body ?? {};
-  if (typeof parkId !== 'string' || !/^\d{2}$/.test(parkId)
-      || typeof tagNr !== 'string' || !/^\d{4}$/.test(tagNr)) return response.sendStatus(400);
+  let command = { inspect: true };
+  if (operation === 'initialize') {
+    const { parkId, tagNr } = request.body ?? {};
+    if (typeof parkId !== 'string' || !/^\d{2}$/.test(parkId)
+        || typeof tagNr !== 'string' || !/^\d{4}$/.test(tagNr)) return response.sendStatus(400);
+    command = { initialize: `F${parkId}${tagNr}E` };
+  }
 
   const controller = new AbortController();
   response.once('close', () => controller.abort());
-  const result = await rfid?.initialize(`F${parkId}${tagNr}E`, controller.signal) ?? 'unavailable';
+  const outcome = await rfid?.request(command, controller.signal) ?? { result: 'unavailable' };
   if (response.destroyed) return;
-  const status = { written: 200, conflict: 409, unverified: 422, unavailable: 503, timeout: 504 }[result];
-  return response.status(status).json({ result });
+  const status = {
+    written: 200, formatted: 200, blank: 200, damaged: 422, unreadable: 422,
+    conflict: 409, unverified: 422, unavailable: 503, timeout: 504,
+  }[outcome.result];
+  return response.status(status).json(outcome);
 });
 app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {
   const { answer, step, uid } = request.body ?? {};

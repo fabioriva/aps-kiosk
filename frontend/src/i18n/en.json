@@ -58,8 +58,12 @@
     "prepare": "Fill in both fields and keep the card away from the reader.",
     "present": "Present one card within 15 seconds and hold it still until the result appears.",
     "written": "Card initialized and verified.",
+    "inspect": "Check card",
+    "blank": "Blank card.",
+    "damaged": "The card code is damaged.",
+    "unreadable": "Unable to read the card’s data block.",
     "unverified": "Write could not be verified. Check the card before trying again.",
-    "conflict": "Initialization is already in progress or the service menu is unavailable.",
+    "conflict": "An RFID operation is already in progress or the service menu is unavailable.",
     "unavailable": "RFID reader unavailable.",
     "denied": "Access denied. Reopen the service menu.",
     "timeout": "No card detected within 15 seconds."

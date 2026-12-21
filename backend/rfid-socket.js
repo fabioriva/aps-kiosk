@@ -32,7 +32,17 @@ async function receiveMessages(socket, handle) {
   }
 }
 
-export function startRfidSocket(path, plc, canInitialize) {
+function inspectBlock(block) {
+  if (typeof block !== 'string' || !/^[0-9A-F]{18}$/.test(block)) return { result: 'unreadable' };
+  if (!block.startsWith('C9')) return { result: 'blank' };
+
+  const code = Buffer.from(block.slice(2), 'hex').toString('latin1');
+  const match = /^F(\d{2})(\d{4})E$/.exec(code);
+  if (!match) return { result: 'damaged' };
+  return { result: 'formatted', parkId: match[1], tagNr: match[2] };
+}
+
+export function startRfidSocket(path, plc, canUseReader) {
   let socket;
   let retry;
   let stopped = false;
@@ -40,35 +50,43 @@ export function startRfidSocket(path, plc, canInitialize) {
   let lastError;
   let pending;
 
-  function finish(status) {
+  function finish(outcome) {
     if (!pending) return;
     const { timeout, resolve, signal, cancel } = pending;
     pending = undefined;
     clearTimeout(timeout);
     signal.removeEventListener('abort', cancel);
-    resolve(status);
+    resolve(typeof outcome === 'string' ? { result: outcome } : outcome);
   }
 
   async function handle(payload) {
     if (typeof payload?.initialized === 'boolean') {
-      if (!pending?.sent) return { status: 409 };
+      if (!pending?.sent || !pending.command.initialize) return { status: 409 };
       finish(payload.initialized ? 'written' : 'unverified');
+      return { status: 200 };
+    }
+
+    if (Object.hasOwn(payload ?? {}, 'block')) {
+      if (!pending?.sent || !pending.command.inspect) return { status: 409 };
+      finish(inspectBlock(payload.block));
       return { status: 200 };
     }
 
     const candidate = Object.hasOwn(payload ?? {}, 'candidateUid');
     const uid = candidate ? payload.candidateUid : payload?.uid;
-    if (pending && !pending.sent) {
-      if (!canInitialize()) {
+    if (pending?.sent) return { status: 409 };
+    if (pending) {
+      if (!canUseReader()) {
         finish('conflict');
+        return { status: 409 };
       } else if (isTagUid(uid)) {
         pending.sent = true;
         clearTimeout(pending.timeout);
         pending.timeout = setTimeout(() => {
-          finish('unverified');
+          finish(pending.command.inspect ? 'unreadable' : 'unverified');
           socket.destroy();
         }, RESULT_WAIT_MS);
-        return { initialize: pending.code };
+        return pending.command;
       }
     }
 
@@ -96,7 +114,7 @@ export function startRfidSocket(path, plc, canInitialize) {
       }
     }).finally(() => {
       connected = false;
-      finish(pending?.sent ? 'unverified' : 'unavailable');
+      finish(pending?.sent && pending.command.initialize ? 'unverified' : 'unavailable');
       socket.destroy();
       if (!stopped) retry = setTimeout(connect, RECONNECT_MS);
     });
@@ -104,16 +122,16 @@ export function startRfidSocket(path, plc, canInitialize) {
 
   connect();
   return {
-    initialize(code, signal) {
-      if (pending || !canInitialize()) return 'conflict';
-      if (!connected || socket.destroyed || signal.aborted) return 'unavailable';
+    request(command, signal) {
+      if (pending || !canUseReader()) return { result: 'conflict' };
+      if (!connected || socket.destroyed || signal.aborted) return { result: 'unavailable' };
 
       return new Promise(resolve => {
         const cancel = () => {
           if (!pending.sent) finish('unavailable');
         };
         pending = {
-          code, signal, resolve, cancel,
+          command, signal, resolve, cancel,
           timeout: setTimeout(() => finish('timeout'), CARD_WAIT_MS),
           sent: false,
         };
