@@ -199,6 +199,20 @@ inserisci il PIN di rete e premi **Camera**. **Indietro** chiude
 l'anteprima e riporta al menu tecnico. Quando il PLC passa a una pagina
 operativa, il kiosk chiude l'anteprima e segue il PLC.
 
+## Prova di riconoscimento facciale
+
+Avvia `aps-kiosk-picamera` con la funzione facciale abilitata come
+descritto nel suo README e imposta `FACE_ID=1` in `.env` del kiosk.
+Dal menu tecnico, entra con `NETWORK_PIN`, apri **Registra volto**, scegli
+un codice di prova da una a otto cifre e premi **Acquisisci volto**.
+Torna alla pagina 1 e premi **Prova riconoscimento facciale**.
+
+Il prototipo mostra l'esito a schermo e non scrive sul PLC. Usa solo
+persone informate che partecipano al collaudo. Verifica persone registrate
+e sconosciute con illuminazione e distanze diverse, poi misura tempi,
+CPU, RAM e fluidità del kiosk. I valori iniziali di confronto sono per
+il collaudo. Il prototipo non implementa protezione contro foto e video.
+
 ## Avvio sulla Pi con PM2
 
 Per nascondere il puntatore sul touchscreen, aggiungi `?kiosk=1` all’URL di

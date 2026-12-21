@@ -11,6 +11,28 @@
     "network": "Network configuration",
     "language": "Language"
   },
+  "faceId": {
+    "recognize": "Try face recognition",
+    "enrollment": "Enroll face",
+    "enroll": "Capture face",
+    "userId": "User ID",
+    "backspace": "Delete digit",
+    "back": "Back",
+    "capturing": "Look at the camera and hold still.",
+    "matched": "Face recognized. User ID {id}.",
+    "enrolled": "Face enrolled.",
+    "no_face": "Position yourself in front of the camera.",
+    "multiple": "Keep only one person in view.",
+    "too_far": "Move closer to the camera.",
+    "unstable": "Hold your head still and try again.",
+    "unknown": "Face not recognized.",
+    "unavailable": "Face recognition unavailable.",
+    "busy": "Capture already in progress.",
+    "empty": "No faces enrolled.",
+    "duplicate": "User ID already enrolled.",
+    "full": "Face gallery is full.",
+    "denied": "Access denied. Reopen the service menu."
+  },
   "camera": {
     "title": "Camera",
     "back": "Back",

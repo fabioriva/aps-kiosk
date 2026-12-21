@@ -11,6 +11,28 @@
     "network": "Configurazione di rete",
     "language": "Lingua"
   },
+  "faceId": {
+    "recognize": "Prova riconoscimento facciale",
+    "enrollment": "Registra volto",
+    "enroll": "Acquisisci volto",
+    "userId": "Codice utente",
+    "backspace": "Cancella cifra",
+    "back": "Indietro",
+    "capturing": "Guarda la camera e resta fermo.",
+    "matched": "Volto riconosciuto. Codice utente {id}.",
+    "enrolled": "Volto registrato.",
+    "no_face": "Posizionati di fronte alla camera.",
+    "multiple": "Inquadra una sola persona.",
+    "too_far": "Avvicinati alla camera.",
+    "unstable": "Mantieni il volto fermo e riprova.",
+    "unknown": "Volto non riconosciuto.",
+    "unavailable": "Riconoscimento facciale indisponibile.",
+    "busy": "Acquisizione già in corso.",
+    "empty": "Nessun volto registrato.",
+    "duplicate": "Codice utente già registrato.",
+    "full": "Registro dei volti pieno.",
+    "denied": "Accesso negato. Rientra nel menu tecnico."
+  },
   "camera": {
     "title": "Camera",
     "back": "Indietro",
