@@ -140,9 +140,9 @@
   {/if}
   {#if localNetwork}
     <NetworkStatus {locale} active={state.status !== 'http'} onExit={() => localNetwork = false}
-      bind:localChange={localNetworkChange} />
+      faceId={state.faceId} bind:localChange={localNetworkChange} />
   {:else if online && state.values.page === 1}
-    <Presentation prompt={text.swipe} />
+    <Presentation prompt={text.swipe} {locale} faceId={state.faceId} />
   {:else if online && state.values.page === 7}
     {#key state.values.uid}
       <Confirmation {locale} uid={state.values.uid} step={state.confirmationStep ?? null} />

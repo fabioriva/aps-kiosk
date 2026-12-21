@@ -7,9 +7,14 @@ const STREAM_TIMEOUT_MS = 3000;
 const MOTION_TIMEOUT_MS = 750;
 const COOKIE_NAME = 'aps-camera';
 const STREAM_PATH = '/stream.mjpg';
+const FACE_TIMEOUT_MS = 6000;
+const FACE_STATES = new Set([
+  'busy', 'empty', 'no_face', 'multiple', 'too_far', 'unstable', 'unknown', 'unavailable',
+]);
+const USER_ID = /^[0-9]{1,8}$/;
 const CAMERA_URL = 'http://127.0.0.1:8000';
 
-export function createCameraRouter({ localViewAvailable, pinStatus }, signal) {
+export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus }, signal, canRecognize) {
   const router = express.Router();
   let pendingSession;
 
@@ -39,6 +44,53 @@ export function createCameraRouter({ localViewAvailable, pinStatus }, signal) {
 
     if (!response.destroyed) return response.status(503).json({ state: 'unavailable' });
   });
+
+  if (canRecognize) {
+    router.post('/face/:operation', express.json({ limit: '128b' }), async (request, response) => {
+      const { operation } = request.params;
+      const enroll = operation === 'enroll';
+      if (!enroll && operation !== 'recognize') return response.sendStatus(404);
+      if (!fromKiosk(request)) return response.sendStatus(403);
+
+      const { userId } = request.body ?? {};
+      if (enroll) {
+        if (!localViewAvailable()) return response.sendStatus(409);
+        const status = pinStatus(request);
+        if (status !== 200) return response.sendStatus(status);
+        if (typeof userId !== 'string' || !USER_ID.test(userId)) return response.sendStatus(400);
+      } else if (!canRecognize()) {
+        return response.sendStatus(409);
+      }
+
+      const controller = new AbortController();
+      response.once('close', () => controller.abort());
+      try {
+        const camera = await fetch(`${CAMERA_URL}/face/${operation}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-APS-Face': '1' },
+          body: JSON.stringify(enroll ? { userId } : {}),
+          redirect: 'error',
+          signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(FACE_TIMEOUT_MS)]),
+        });
+        if (camera.ok) {
+          const { state, userId: matched } = await camera.json();
+          if (!response.destroyed && (enroll ? localViewAvailable() : canRecognize())) {
+            if (!enroll && state === 'matched' && typeof matched === 'string' && USER_ID.test(matched)) {
+              return response.json({ state, userId: matched });
+            }
+            if (FACE_STATES.has(state) || (enroll && ['enrolled', 'duplicate', 'full'].includes(state))) {
+              return response.json({ state });
+            }
+          }
+        } else {
+          await camera.body?.cancel();
+        }
+      } catch {
+        // The camera may be unavailable while the kiosk remains operational.
+      }
+      if (!response.destroyed) return response.status(503).json({ state: 'unavailable' });
+    });
+  }
 
   router.post('/session', (request, response) => {
     if (!localViewAvailable()) return response.sendStatus(409);

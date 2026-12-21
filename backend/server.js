@@ -17,10 +17,14 @@ const plc = startPlc(config);
 const localAccess = createLocalAccess(config.networkPin, plc);
 const cameraController = new AbortController();
 app.get('/api/kiosk/state', (_request, response) => {
-  response.set('Cache-Control', 'no-store').json({ ...plc.getState(), kioskName: config.kioskName });
+  response.set('Cache-Control', 'no-store').json({ ...plc.getState(), kioskName: config.kioskName, faceId: config.faceId });
 });
 app.use('/api/kiosk/network', createNetworkRouter(config, plc, localAccess));
-app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal));
+const canRecognize = config.faceId ? () => {
+  const { status, values } = plc.getState();
+  return status === 'online' && values?.page === 1;
+} : undefined;
+app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal, canRecognize));
 app.use('/api/kiosk', createTagRouter(plc));
 app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {
   const { answer, step, uid } = request.body ?? {};

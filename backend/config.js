@@ -50,6 +50,7 @@ export function readConfig() {
 
   return {
     ip,
+    faceId: process.env.FACE_ID === '1',
     kioskName: process.env.KIOSK?.trim() || 'APS Kiosk',
     networkInterface,
     networkEdit: process.env.NETWORK_EDIT === '1',
