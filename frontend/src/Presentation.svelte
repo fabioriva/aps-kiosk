@@ -141,7 +141,7 @@
   .face-box {
     position: absolute;
     box-sizing: border-box;
-    border: 2px solid #5eead4;
+    border: 2px solid yellow;
     box-shadow: 0 0 0 1px #101820, inset 0 0 0 1px #101820;
     pointer-events: none;
   }
