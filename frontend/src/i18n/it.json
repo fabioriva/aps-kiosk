@@ -27,7 +27,7 @@
     "capturing": "Guarda la camera e resta fermo.",
     "matched": "Volto riconosciuto. Codice utente {id}.",
     "enrolled": "Volto registrato.",
-    "no_face": "Posizionati di fronte alla camera.",
+    "no_face": "Nessun volto rilevato. Guarda la camera e riprova.",
     "multiple": "Inquadra una sola persona.",
     "too_far": "Avvicinati alla camera.",
     "unstable": "Mantieni il volto fermo e riprova.",

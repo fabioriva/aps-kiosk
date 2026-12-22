@@ -69,6 +69,16 @@
     </div>
   {/if}
 
+  <p class="result" role="status">
+    {#if busy}
+      {pendingOperation === 'remove' ? text.removing : text.capturing}
+    {:else if outcome?.state === 'matched'}
+      {formatMessage(text.matched, { id: outcome.userId })}
+    {:else if outcome}
+      {text[outcome.state] ?? text.unavailable}
+    {/if}
+  </p>
+
   {#if confirming}
     <p>{formatMessage(text.confirmRemoval, { id: userId })}</p>
     <div class="actions">
@@ -89,15 +99,6 @@
     </div>
   {/if}
 
-  <p class="result" role="status">
-    {#if busy}
-      {pendingOperation === 'remove' ? text.removing : text.capturing}
-    {:else if outcome?.state === 'matched'}
-      {formatMessage(text.matched, { id: outcome.userId })}
-    {:else if outcome}
-      {text[outcome.state] ?? text.unavailable}
-    {/if}
-  </p>
 </div>
 
 <style>
@@ -120,5 +121,5 @@
   }
   button:enabled:active { background: var(--control-pressed); transform: translateY(2px); }
   button:disabled { opacity: .6; }
-  .result { min-height: 1.4em; margin: 0; }
+  .result { min-height: 1.4em; margin: 0 0 .5rem; }
 </style>

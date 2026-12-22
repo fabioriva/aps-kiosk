@@ -27,7 +27,7 @@
     "capturing": "Look at the camera and hold still.",
     "matched": "Face recognized. User ID {id}.",
     "enrolled": "Face enrolled.",
-    "no_face": "Position yourself in front of the camera.",
+    "no_face": "No face detected. Look at the camera and try again.",
     "multiple": "Keep only one person in view.",
     "too_far": "Move closer to the camera.",
     "unstable": "Hold your head still and try again.",
