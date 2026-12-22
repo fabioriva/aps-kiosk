@@ -215,6 +215,21 @@ e sconosciute con illuminazione e distanze diverse, poi misura tempi,
 CPU, RAM e fluidità del kiosk. I valori iniziali di confronto sono per
 il collaudo. Il prototipo non implementa protezione contro foto e video.
 
+### Flusso volto + PIN
+
+Per il collaudo in banco, configura il PLC perché accetti il numero tessera
+con UID a zero e richieda il PIN per un accesso facciale. In `.env` del kiosk
+usa `FACE_ID=1`, `FACE_ACCESS=1` e imposta `PARK_ID` al valore del PLC.
+Devono essere configurati anche `OFFSET_UID`, `OFFSET_DATA` e gli offset del
+flusso PIN. Con `FACE_ACCESS=0` resta disponibile la prova a schermo.
+
+**Accedi con il volto** usa il codice riconosciuto dal servizio camera come
+numero tessera (per esempio `001` diventa `1`). Il kiosk scrive `PARK_ID`,
+il numero tessera e un UID di otto byte a zero. Dopo la presa in carico, il
+PLC continua a scegliere le pagine e a verificare il PIN. L’accesso RFID
+rimane disponibile dalla pagina iniziale. Collauda con l’apertura inibita
+prima di abilitare il flusso operativo.
+
 ## Avvio sulla Pi con PM2
 
 Per nascondere il puntatore sul touchscreen, aggiungi `?kiosk=1` all’URL di

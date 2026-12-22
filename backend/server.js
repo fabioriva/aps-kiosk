@@ -7,6 +7,7 @@ import { createLocalAccess } from './local-access.js';
 import { createNetworkRouter } from './network-router.js';
 import { startPlc } from './plc.js';
 import { startRfidSocket } from './rfid-socket.js';
+import { encodeTagData } from './tag.js';
 
 const config = readConfig();
 const app = express();
@@ -17,14 +18,24 @@ const plc = startPlc(config);
 const localAccess = createLocalAccess(config.networkPin, plc);
 const cameraController = new AbortController();
 app.get('/api/kiosk/state', (_request, response) => {
-  response.set('Cache-Control', 'no-store').json({ ...plc.getState(), kioskName: config.kioskName, faceId: config.faceId });
+  response.set('Cache-Control', 'no-store').json({
+    ...plc.getState(), kioskName: config.kioskName, faceId: config.faceId, faceAccess: config.faceAccess,
+  });
 });
 app.use('/api/kiosk/network', createNetworkRouter(config, plc, localAccess));
 const canRecognize = config.faceId ? () => {
   const { status, values } = plc.getState();
   return status === 'online' && values?.page === 1;
 } : undefined;
-app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal, canRecognize, config.faceIdTrace));
+const submitFaceAccess = config.faceAccess ? async (userId, signal) => {
+  const cardNr = Number(userId);
+  if (!Number.isInteger(cardNr) || cardNr < 1 || cardNr > 9999) return 'invalid_card';
+  const result = await plc.writeTag(Buffer.alloc(8), encodeTagData(config.parkId, cardNr), signal);
+  return result === 'written' ? 'access_sent' : result;
+} : undefined;
+app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal, {
+  canRecognize, traceFace: config.faceIdTrace, submitFaceAccess,
+}));
 const rfid = config.rfidSocket
   ? startRfidSocket(config.rfidSocket, plc, localAccess.localViewAvailable)
   : undefined;
@@ -55,19 +66,19 @@ app.post('/api/kiosk/rfid/:operation', express.json({ limit: '1kb' }), async (re
   return response.status(status).json(outcome);
 });
 app.post('/api/kiosk/confirm', express.json({ limit: '1kb' }), async (request, response) => {
-  const { answer, step, uid } = request.body ?? {};
+  const { answer, step, uid, faceAttemptId } = request.body ?? {};
   if (typeof answer !== 'boolean' || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)
       || (answer && (!Number.isInteger(step) || step < 0 || step > 2))) {
     return response.status(400).json({ message: 'Invalid confirmation' });
   }
 
-  const result = await plc.answerConfirmation({ answer, step, uid });
+  const result = await plc.answerConfirmation({ answer, step, uid, faceAttemptId });
   if (result === 'stale') return response.status(409).json({ message: 'Confirmation is no longer current' });
   if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
   return response.json(result);
 });
 app.post('/api/kiosk/close', express.json({ limit: '1kb' }), async (request, response) => {
-  const { action, id, uid } = request.body ?? {};
+  const { action, id, uid, faceAttemptId } = request.body ?? {};
   if (!['press', 'hold', 'release'].includes(action)
       || typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)
       || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)) {
@@ -76,24 +87,24 @@ app.post('/api/kiosk/close', express.json({ limit: '1kb' }), async (request, res
 
   if (action === 'press') {
     response.once('close', () => {
-      if (!response.writableEnded) void plc.controlClose({ action: 'release', id, uid });
+      if (!response.writableEnded) void plc.controlClose({ action: 'release', id, uid, faceAttemptId });
     });
   }
 
-  const result = await plc.controlClose({ action, id, uid });
+  const result = await plc.controlClose({ action, id, uid, faceAttemptId });
   if (result === 'stale') return response.status(409).json({ message: 'Close command is no longer current' });
   if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
   return response.json({ written: true });
 });
 app.post('/api/kiosk/key', express.json({ limit: '1kb' }), async (request, response) => {
-  const { key, step, uid } = request.body ?? {};
+  const { key, step, uid, faceAttemptId } = request.body ?? {};
   if (typeof key !== 'string' || !/^[0-9A-F]$/i.test(key)
       || typeof uid !== 'string' || !/^[A-F0-9]{16}$/.test(uid)
       || !Number.isInteger(step) || step < 0 || step > 2) {
     return response.status(400).json({ message: 'Invalid key command' });
   }
 
-  const result = await plc.pressKey({ key, step, uid, cancelled: () => response.destroyed });
+  const result = await plc.pressKey({ key, step, uid, faceAttemptId, cancelled: () => response.destroyed });
   if (result === 'stale') return response.status(409).json({ message: 'Key command is no longer current' });
   if (result === 'unavailable') return response.status(503).json({ message: 'PLC write unavailable' });
   return response.json(result);

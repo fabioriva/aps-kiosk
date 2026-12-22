@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { getMessages } from './i18n/index.js';
 
-  let { locale, uid, closeMesg } = $props();
+  let { locale, uid, closeMesg, faceAttemptId } = $props();
   const gateStates = { 1: 'closed', 3: 'closing', 4: 'opening' };
   let text = $derived(getMessages(locale).closeGate);
   let pressed = $state(false);
@@ -13,7 +13,7 @@
     const response = await fetch('/api/kiosk/close', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, id: gesture.id, uid: gesture.uid }),
+      body: JSON.stringify({ action, id: gesture.id, uid: gesture.uid, faceAttemptId: gesture.faceAttemptId }),
       signal: AbortSignal.timeout(600),
       keepalive: action === 'release',
     });
@@ -51,7 +51,7 @@
 
   function begin(input) {
     if (active) return;
-    active = { id: crypto.randomUUID(), uid, input, released: false };
+    active = { id: crypto.randomUUID(), uid, faceAttemptId, input, released: false };
     failed = false;
     pressed = true;
     void renew('press', active);

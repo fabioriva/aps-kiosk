@@ -14,7 +14,8 @@ const FACE_STATES = new Set([
 const USER_ID = /^[0-9]{1,8}$/;
 const CAMERA_URL = 'http://127.0.0.1:8000';
 
-export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus }, signal, canRecognize, traceFace = false) {
+export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus }, signal, options) {
+  const { canRecognize, traceFace, submitFaceAccess } = options;
   const router = express.Router();
   let pendingSession;
 
@@ -49,7 +50,8 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
     router.post('/face/:operation', express.json({ limit: '128b' }), async (request, response) => {
       const { operation } = request.params;
       const manageProfile = operation === 'enroll' || operation === 'remove';
-      if (!manageProfile && operation !== 'recognize') return response.sendStatus(404);
+      const access = operation === 'access' && submitFaceAccess;
+      if (!manageProfile && !access && operation !== 'recognize') return response.sendStatus(404);
 
       const started = traceFace && !manageProfile ? performance.now() : null;
       let cameraStatus;
@@ -79,7 +81,7 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
       const controller = new AbortController();
       response.once('close', () => controller.abort());
       try {
-        const camera = await fetch(`${CAMERA_URL}/face/${operation}`, {
+        const camera = await fetch(`${CAMERA_URL}/face/${access ? 'recognize' : operation}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-APS-Face': '1' },
           body: JSON.stringify(manageProfile ? { userId } : {}),
@@ -94,6 +96,11 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
           if (!allowed) reason = 'page_changed';
           if (!response.destroyed && allowed) {
             if (!manageProfile && state === 'matched' && typeof matched === 'string' && USER_ID.test(matched)) {
+              if (access) {
+                const state = await submitFaceAccess(matched, controller.signal);
+                if (!response.destroyed) return response.json({ state });
+                return;
+              }
               return response.json({ state, userId: matched });
             }
             const profileStates = operation === 'remove' ? ['removed', 'missing']

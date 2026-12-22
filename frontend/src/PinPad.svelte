@@ -2,7 +2,7 @@
   import PinKeys from './PinKeys.svelte';
   import { getMessages } from './i18n/index.js';
 
-  let { locale, uid, step } = $props();
+  let { locale, uid, step, faceAttemptId } = $props();
 
   const keys = [...'123C456D789EA0BF'];
   let text = $derived(getMessages(locale).pinPad);
@@ -20,7 +20,7 @@
       const response = await fetch('/api/kiosk/key', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key, step: submittedStep, uid }),
+        body: JSON.stringify({ key, step: submittedStep, uid, faceAttemptId }),
         signal: AbortSignal.timeout(4000),
       });
       if (!response.ok) throw new Error('Key not acknowledged');

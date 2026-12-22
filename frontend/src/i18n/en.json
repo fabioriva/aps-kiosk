@@ -13,6 +13,9 @@
   },
   "faceId": {
     "recognize": "Try face recognition",
+    "access": "Sign in with your face",
+    "access_sent": "Face recognized. Waiting for the PLC.",
+    "invalid_card": "The user ID is outside the card number range.",
     "enrollment": "Face profiles",
     "remove": "Remove profile",
     "confirmRemoval": "Remove profile {id}?",

@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import snap7 from 'snap7-node-addon-api';
 
 const MAX_PENDING_COMMANDS = 8;
+const FACE_ACCEPT_MS = 3000;
+const ZERO_UID = '0000000000000000';
 const CONFIRM_PAGE = 7;
 const CONFIRMATIONS = 3;
 const CONFIRM_PULSE_MS = 100;
@@ -37,6 +40,7 @@ export function startPlc(config) {
   let queue = Promise.resolve();
   let pendingCommands = 0;
   let pageStep = null;
+  let faceAttempt;
   let keyReleasePending = config.keyOffset !== undefined;
   let closeHold = null;
   let closeTimer;
@@ -67,20 +71,50 @@ export function startPlc(config) {
     }
   }
 
+  async function updateFaceAttempt(values) {
+    if (!faceAttempt) return;
+    const awaitingTag = values.page === 0 || values.page === 1;
+    const sameCard = values.uid === ZERO_UID && values.card === faceAttempt.card;
+    if (faceAttempt.accepted) {
+      if (awaitingTag || !sameCard) faceAttempt = undefined;
+    } else if (!awaitingTag && sameCard) {
+      faceAttempt.accepted = true;
+    } else if (values.page === 1 && values.uid === ZERO_UID && values.card === 0
+        && performance.now() >= faceAttempt.expiresAt) {
+      // Clear only the pending data written by this attempt.
+      const data = await client.dbRead(config.db, config.dataOffset, faceAttempt.data.length);
+      if (data.equals(faceAttempt.data)) {
+        await client.dbWrite(config.db, config.dataOffset, Buffer.alloc(data.length));
+      }
+      faceAttempt = undefined;
+    }
+  }
+
+  function matchesAccess(values, uid, faceAttemptId) {
+    if (values.uid !== uid) return false;
+    if (uid !== ZERO_UID || !config.faceAccess) return true;
+    return faceAttempt?.accepted && faceAttempt.id === faceAttemptId && faceAttempt.card === values.card;
+  }
+
   async function readState() {
     const buffer = await client.dbRead(config.db, config.offset, config.amount);
     const values = decodeState(buffer);
     const previous = sample?.values;
-    if (values.page !== previous?.page || values.uid !== previous?.uid) {
+    const previousFaceId = sample?.faceAttemptId;
+    await updateFaceAttempt(values);
+    const faceAttemptId = faceAttempt?.accepted ? faceAttempt.id : null;
+    if (values.page !== previous?.page || values.uid !== previous?.uid || faceAttemptId !== previousFaceId) {
       pageStep = previous && (values.page === CONFIRM_PAGE || values.page === PIN_PAGE) ? 0 : null;
     }
-    sample = { values, time: performance.now(), lastSuccessAt: new Date().toISOString() };
-    if (closeHold && (values.page !== CLOSE_PAGE || values.uid !== closeHold.uid)) stopCloseHold();
+    sample = { values, faceAttemptId, time: performance.now(), lastSuccessAt: new Date().toISOString() };
+    if (closeHold && (values.page !== CLOSE_PAGE || !matchesAccess(values, closeHold.uid, closeHold.faceAttemptId))) {
+      stopCloseHold();
+    }
   }
 
-  async function isCurrentPage(page, uid) {
+  async function isCurrentPage(page, uid, faceAttemptId) {
     await readState();
-    return sample.values.page === page && sample.values.uid === uid;
+    return sample.values.page === page && matchesAccess(sample.values, uid, faceAttemptId);
   }
 
   function writeBit(bit, value) {
@@ -206,30 +240,46 @@ export function startPlc(config) {
       return {
         status: status(),
         values,
+        faceAttemptId: sample?.faceAttemptId ?? null,
         lastSuccessAt: sample?.lastSuccessAt ?? null,
         confirmationStep: values?.page === CONFIRM_PAGE ? pageStep : null,
         pinStep: values?.page === PIN_PAGE ? pageStep : null,
       };
     },
-    async writeTag(uid, data) {
-      if (config.uidOffset === undefined || (data && config.dataOffset === undefined)) return 'unavailable';
+    async writeTag(uid, data, requestSignal) {
+      const face = uid.toString('hex') === ZERO_UID;
+      if (config.uidOffset === undefined || (data && config.dataOffset === undefined)
+          || (face && (!config.faceAccess || data?.length !== 4))) return 'unavailable';
 
       return command(async () => {
+        if (requestSignal?.aborted) return 'unavailable';
+        if (faceAttempt) return 'busy';
         const previous = await client.dbRead(config.db, config.uidOffset, uid.length);
         if (previous.length !== uid.length) throw new Error('UID PLC incompleto');
         if (previous.some(byte => byte !== 0)) return 'busy';
 
-        // Il PLC considera pronto il tag quando compare un UID diverso da zero.
+        if (face) {
+          await readState();
+          if (requestSignal?.aborted) return 'unavailable';
+          const { page, uid, card } = sample.values;
+          if (page !== 1 || uid !== ZERO_UID || card !== 0) return 'busy';
+          faceAttempt = {
+            id: randomUUID(), data, card: data.readInt16BE(2),
+            expiresAt: performance.now() + FACE_ACCEPT_MS, accepted: false,
+          };
+        }
+
+        // I dati precedono l'UID anche quando l'UID facciale rimane a zero.
         if (data) await client.dbWrite(config.db, config.dataOffset, data);
         await client.dbWrite(config.db, config.uidOffset, uid);
         return 'written';
       });
     },
-    async answerConfirmation({ answer, step, uid }) {
+    async answerConfirmation({ answer, step, uid, faceAttemptId }) {
       if (config.bitsOffset === undefined) return 'unavailable';
 
       return command(async () => {
-        if (!await isCurrentPage(CONFIRM_PAGE, uid) || pageStep === CONFIRMATIONS
+        if (!await isCurrentPage(CONFIRM_PAGE, uid, faceAttemptId) || pageStep === CONFIRMATIONS
             || (answer && (pageStep === null || step !== pageStep))) {
           return 'stale';
         }
@@ -252,7 +302,7 @@ export function startPlc(config) {
         return { confirmationStep: pageStep };
       });
     },
-    async controlClose({ action, id, uid }) {
+    async controlClose({ action, id, uid, faceAttemptId }) {
       if (config.bitsOffset === undefined) return 'unavailable';
 
       if (action === 'release') {
@@ -265,7 +315,7 @@ export function startPlc(config) {
 
       if (action === 'hold') {
         if (signal.aborted || closeHold?.id !== id || closeHold.uid !== uid
-            || performance.now() >= closeHold.expiresAt || status() !== 'online') {
+            || closeHold.faceAttemptId !== faceAttemptId || performance.now() >= closeHold.expiresAt || status() !== 'online') {
           return 'stale';
         }
         renewCloseHold();
@@ -274,26 +324,26 @@ export function startPlc(config) {
 
       return command(async () => {
         if (closeHold || releasedIds.has(id)) return 'stale';
-        const current = await isCurrentPage(CLOSE_PAGE, uid);
+        const current = await isCurrentPage(CLOSE_PAGE, uid, faceAttemptId);
         if (signal.aborted || releasedIds.has(id) || !current) {
           return 'stale';
         }
 
         await clearCloseBit();
         if (signal.aborted || releasedIds.has(id)) return 'stale';
-        const hold = { id, uid };
+        const hold = { id, uid, faceAttemptId };
         closeHold = hold;
         renewCloseHold();
         await writeBit(CLOSE_BIT, HIGH);
         return closeHold === hold ? 'written' : 'stale';
       });
     },
-    async pressKey({ key, step, uid, cancelled }) {
+    async pressKey({ key, step, uid, faceAttemptId, cancelled }) {
       if (config.keyOffset === undefined) return 'unavailable';
 
       return command(async () => {
         if (cancelled()) return 'stale';
-        const current = await isCurrentPage(PIN_PAGE, uid);
+        const current = await isCurrentPage(PIN_PAGE, uid, faceAttemptId);
         if (signal.aborted || cancelled() || !current
             || pageStep === null || step !== pageStep || pageStep >= PIN_LENGTH) {
           return 'stale';

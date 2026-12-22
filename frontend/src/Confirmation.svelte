@@ -1,7 +1,7 @@
 <script>
   import { getMessages } from './i18n/index.js';
 
-  let { locale, uid, step } = $props();
+  let { locale, uid, step, faceAttemptId } = $props();
 
   const questionKeys = ['areaClear', 'mirrorsFolded', 'doorsAndBootClosed'];
 
@@ -21,7 +21,7 @@
       const response = await fetch('/api/kiosk/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answer, step: submittedStep, uid }),
+        body: JSON.stringify({ answer, step: submittedStep, uid, faceAttemptId }),
         signal: AbortSignal.timeout(4000),
       });
       if (!response.ok) throw new Error('Confirmation failed');

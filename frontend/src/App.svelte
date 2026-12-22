@@ -31,6 +31,7 @@
   let lastPlcLanguage;
   let text = $derived(getMessages(locale).app);
   let online = $derived(state.status === 'online');
+  const accessKey = $derived(state.faceAttemptId ?? state.values?.uid);
   let localNetwork = $state(false);
   let localNetworkChange = $state(false);
   let canOpenNetwork = $derived(state.status !== 'http' && (!online || state.values?.page === 1));
@@ -142,18 +143,21 @@
     <NetworkStatus {locale} active={state.status !== 'http'} onExit={() => localNetwork = false}
       faceId={state.faceId} bind:localChange={localNetworkChange} />
   {:else if online && state.values.page === 1}
-    <Presentation prompt={text.swipe} {locale} faceId={state.faceId} />
+    <Presentation prompt={text.swipe} {locale} faceId={state.faceId} faceAccess={state.faceAccess} />
   {:else if online && state.values.page === 7}
-    {#key state.values.uid}
-      <Confirmation {locale} uid={state.values.uid} step={state.confirmationStep ?? null} />
+    {#key accessKey}
+      <Confirmation {locale} uid={state.values.uid} faceAttemptId={state.faceAttemptId ?? undefined}
+        step={state.confirmationStep ?? null} />
     {/key}
   {:else if online && state.values.page === 2}
-    {#key state.values.uid}
-      <CloseGate {locale} uid={state.values.uid} closeMesg={state.values.closeMesg} />
+    {#key accessKey}
+      <CloseGate {locale} uid={state.values.uid} faceAttemptId={state.faceAttemptId ?? undefined}
+        closeMesg={state.values.closeMesg} />
     {/key}
   {:else if online && state.values.page === 3}
-    {#key state.values.uid}
-      <PinPad {locale} uid={state.values.uid} step={state.pinStep ?? null} />
+    {#key accessKey}
+      <PinPad {locale} uid={state.values.uid} faceAttemptId={state.faceAttemptId ?? undefined}
+        step={state.pinStep ?? null} />
     {/key}
   {:else if online && (state.values.page === 4 || state.values.page === 5)}
     <Outcome {locale} page={state.values.page} errorMesg={state.values.errorMesg}

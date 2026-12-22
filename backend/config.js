@@ -47,6 +47,12 @@ export function readConfig() {
   }
 
   const pin = process.env.NETWORK_PIN ?? '';
+  const faceId = process.env.FACE_ID === '1';
+  const faceAccess = faceId && process.env.FACE_ACCESS === '1';
+  const parkId = faceAccess ? integer('PARK_ID', 0, 99) : undefined;
+  if (faceAccess && (uidOffset === undefined || dataOffset === undefined)) {
+    throw new Error('FACE_ACCESS richiede OFFSET_UID e OFFSET_DATA');
+  }
   const rfidSocket = process.env.RFID_SOCKET?.trim();
   if (rfidSocket && (!rfidSocket.startsWith('/') || Buffer.byteLength(rfidSocket) > 107)) {
     throw new Error('RFID_SOCKET deve essere un percorso assoluto di massimo 107 byte');
@@ -55,7 +61,9 @@ export function readConfig() {
   return {
     ip,
     rfidSocket,
-    faceId: process.env.FACE_ID === '1',
+    faceId,
+    faceAccess,
+    parkId,
     faceIdTrace: process.env.FACE_ID_TRACE === '1',
     kioskName: process.env.KIOSK?.trim() || 'APS Kiosk',
     networkInterface,

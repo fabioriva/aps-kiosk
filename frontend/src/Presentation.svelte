@@ -5,7 +5,7 @@
   const MOTION_POLL_MS = 1000;
   const IDLE_PAUSE_MS = 30000;
 
-  let { prompt, locale, faceId } = $props();
+  let { prompt, locale, faceId, faceAccess } = $props();
   let failed = $state(false);
   let video = $state();
   let idleSince;
@@ -62,7 +62,7 @@
       onerror={videoFailed}></video>
   {/if}
   <h2>{prompt}</h2>
-  {#if faceId}<FaceAction {locale} />{/if}
+  {#if faceId}<FaceAction {locale} {faceAccess} />{/if}
 </section>
 
 <style>

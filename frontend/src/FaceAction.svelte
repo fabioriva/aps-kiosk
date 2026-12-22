@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { formatMessage, getMessages } from './i18n/index.js';
 
-  let { locale, pin, onBack } = $props();
+  let { locale, pin, onBack, faceAccess = false } = $props();
   let text = $derived(getMessages(locale).faceId);
   const keys = [...'1234567890', '⌫'];
   const controller = new AbortController();
@@ -88,8 +88,8 @@
   {:else}
     <div class="actions">
       <button type="button" disabled={busy || (onBack && !userId)}
-        onclick={() => operate(onBack ? 'enroll' : 'recognize')}>
-        {onBack ? text.enroll : text.recognize}
+        onclick={() => operate(onBack ? 'enroll' : faceAccess ? 'access' : 'recognize')}>
+        {onBack ? text.enroll : faceAccess ? text.access : text.recognize}
       </button>
       {#if onBack}
         <button type="button" disabled={busy || !userId}

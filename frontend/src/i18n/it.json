@@ -13,6 +13,9 @@
   },
   "faceId": {
     "recognize": "Prova riconoscimento facciale",
+    "access": "Accedi con il volto",
+    "access_sent": "Volto riconosciuto. Attendi la risposta del PLC.",
+    "invalid_card": "Il codice utente è fuori dall’intervallo delle tessere.",
     "enrollment": "Profili facciali",
     "remove": "Rimuovi profilo",
     "confirmRemoval": "Rimuovere il profilo {id}?",
