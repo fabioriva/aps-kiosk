@@ -8,7 +8,9 @@
   const IDLE_PAUSE_MS = 30000;
 
   let { prompt, locale, faceId, faceAccess } = $props();
-  let preview = $state(false);
+  let accessPhase = $state(null);
+  let cameraFailed = $state(false);
+  const preview = $derived(accessPhase === 'preview' && !cameraFailed);
   let faceBox = $state(null);
   let failed = $state(false);
   let video = $state();
@@ -24,12 +26,13 @@
   function syncPlayback() {
     if (!video) return;
     const idle = idleSince !== undefined && performance.now() - idleSince >= IDLE_PAUSE_MS;
-    if (preview || idle) video.pause();
+    if (accessPhase || idle) video.pause();
     else if (video.paused) void video.play().catch(() => {});
   }
 
-  function setPreview(visible) {
-    preview = visible;
+  function setAccessPhase(phase) {
+    accessPhase = phase;
+    cameraFailed = false;
     syncPlayback();
   }
 
@@ -94,13 +97,13 @@
 
 <section>
   {#if !failed}
-    <video bind:this={video} src="/sotefin.mp4" autoplay loop muted playsinline hidden={preview} aria-hidden="true"
+    <video bind:this={video} src="/sotefin.mp4" autoplay loop muted playsinline hidden={accessPhase !== null} aria-hidden="true"
       onerror={videoFailed}></video>
   {/if}
   {#if preview}
     <div class="camera-preview" aria-hidden="true">
       <img use:cameraStream={'/api/kiosk/camera/face/preview.mjpg'} alt="" width="640" height="480"
-        onerror={() => setPreview(false)} />
+        onerror={() => cameraFailed = true} />
       {#if faceBox}
         <div class="face-box"
           style:left={`${faceBox[0] * 100}%`} style:top={`${faceBox[1] * 100}%`}
@@ -108,8 +111,8 @@
       {/if}
     </div>
   {/if}
-  <h2>{prompt}</h2>
-  {#if faceId}<FaceAction {locale} {faceAccess} onPreview={setPreview} />{/if}
+  {#if accessPhase !== 'waiting'}<h2>{prompt}</h2>{/if}
+  {#if faceId}<FaceAction {locale} {faceAccess} onAccessPhase={setAccessPhase} />{/if}
 </section>
 
 <style>

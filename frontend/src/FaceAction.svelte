@@ -2,15 +2,16 @@
   import { onDestroy, tick } from 'svelte';
   import { formatMessage, getMessages } from './i18n/index.js';
 
-  let { locale, pin, onBack, onPreview, faceAccess = false } = $props();
+  let { locale, pin, onBack, onAccessPhase, faceAccess = false } = $props();
   let text = $derived(getMessages(locale).faceId);
   const keys = [...'1234567890', '⌫'];
   const controller = new AbortController();
   let userId = $state('');
   let confirming = $state(false);
   let pendingOperation = $state(null);
-  const busy = $derived(pendingOperation !== null);
   let outcome = $state(null);
+  const waitingForPlc = $derived(outcome?.state === 'access_sent');
+  const busy = $derived(pendingOperation !== null || waitingForPlc);
   let expiry;
 
   function type(key) {
@@ -26,14 +27,14 @@
     pendingOperation = operation;
     outcome = null;
     try {
-      if (operation === 'access' && onPreview) {
+      if (operation === 'access' && onAccessPhase) {
         const preview = await fetch('/api/kiosk/camera/face/preview', {
           method: 'POST',
           headers: { 'X-APS-Network': '1' },
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(750)]),
         }).catch(() => null);
         if (preview?.ok && !controller.signal.aborted) {
-          onPreview(true);
+          onAccessPhase('preview');
           await tick();
         }
       }
@@ -53,12 +54,17 @@
 
       if (outcome.state === 'enrolled' || outcome.state === 'removed') userId = '';
       if (!onBack && !controller.signal.aborted) {
-        expiry = setTimeout(() => outcome = null, 5000);
+        expiry = setTimeout(() => {
+          if (waitingForPlc) onAccessPhase?.(null);
+          outcome = null;
+        }, 5000);
       }
     } catch {
       if (!controller.signal.aborted) outcome = { state: 'unavailable' };
     } finally {
-      if (operation === 'access' && !controller.signal.aborted) onPreview?.(false);
+      if (operation === 'access' && !controller.signal.aborted) {
+        onAccessPhase?.(waitingForPlc ? 'waiting' : null);
+      }
       pendingOperation = null;
     }
   }
@@ -82,7 +88,7 @@
   {/if}
 
   <p class="result" role="status">
-    {#if busy}
+    {#if pendingOperation !== null}
       {pendingOperation === 'remove' ? text.removing : text.capturing}
     {:else if outcome?.state === 'matched'}
       {formatMessage(text.matched, { id: outcome.userId })}
