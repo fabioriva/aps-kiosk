@@ -24,7 +24,7 @@ const canRecognize = config.faceId ? () => {
   const { status, values } = plc.getState();
   return status === 'online' && values?.page === 1;
 } : undefined;
-app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal, canRecognize));
+app.use('/api/kiosk/camera', createCameraRouter(localAccess, cameraController.signal, canRecognize, config.faceIdTrace));
 const rfid = config.rfidSocket
   ? startRfidSocket(config.rfidSocket, plc, localAccess.localViewAvailable)
   : undefined;

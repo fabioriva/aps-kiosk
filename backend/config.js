@@ -56,6 +56,7 @@ export function readConfig() {
     ip,
     rfidSocket,
     faceId: process.env.FACE_ID === '1',
+    faceIdTrace: process.env.FACE_ID_TRACE === '1',
     kioskName: process.env.KIOSK?.trim() || 'APS Kiosk',
     networkInterface,
     networkEdit: process.env.NETWORK_EDIT === '1',

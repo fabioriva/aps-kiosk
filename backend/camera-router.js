@@ -14,7 +14,7 @@ const FACE_STATES = new Set([
 const USER_ID = /^[0-9]{1,8}$/;
 const CAMERA_URL = 'http://127.0.0.1:8000';
 
-export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus }, signal, canRecognize) {
+export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus }, signal, canRecognize, traceFace = false) {
   const router = express.Router();
   let pendingSession;
 
@@ -50,6 +50,20 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
       const { operation } = request.params;
       const manageProfile = operation === 'enroll' || operation === 'remove';
       if (!manageProfile && operation !== 'recognize') return response.sendStatus(404);
+
+      const started = traceFace && !manageProfile ? performance.now() : null;
+      let cameraStatus;
+      let cameraState;
+      let reason;
+      if (started !== null) {
+        response.once('close', () => {
+          console.info('Face recognition', JSON.stringify({
+            durationMs: Math.round(performance.now() - started),
+            response: response.writableFinished ? response.statusCode : 'cancelled',
+            cameraStatus, cameraState, reason,
+          }));
+        });
+      }
       if (!fromKiosk(request)) return response.sendStatus(403);
 
       const { userId } = request.body ?? {};
@@ -72,9 +86,13 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
           redirect: 'error',
           signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(FACE_TIMEOUT_MS)]),
         });
+        cameraStatus = camera.status;
         if (camera.ok) {
           const { state, userId: matched } = await camera.json();
-          if (!response.destroyed && (manageProfile ? localViewAvailable() : canRecognize())) {
+          if (state === 'matched' || FACE_STATES.has(state)) cameraState = state;
+          const allowed = manageProfile ? localViewAvailable() : canRecognize();
+          if (!allowed) reason = 'page_changed';
+          if (!response.destroyed && allowed) {
             if (!manageProfile && state === 'matched' && typeof matched === 'string' && USER_ID.test(matched)) {
               return response.json({ state, userId: matched });
             }
@@ -87,8 +105,8 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
         } else {
           await camera.body?.cancel();
         }
-      } catch {
-        // The camera may be unavailable while the kiosk remains operational.
+      } catch (error) {
+        reason = error.name;
       }
       if (!response.destroyed) return response.status(503).json({ state: 'unavailable' });
     });
