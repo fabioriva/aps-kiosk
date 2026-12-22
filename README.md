@@ -49,19 +49,16 @@ Copia dal kiosk esistente gli offset in byte `OFFSET_UID` (8 byte),
 `OFFSET_DATA` (4 byte per le tessere con dati) e `OFFSET_BITS` (bit 0 del
 watchdog). Con `OFFSET_UID` vuoto la scrittura RFID è indisponibile.
 
-Esegui i due processi con lo stesso utente. Crea la directory del socket
-con permessi privati e imposta lo stesso percorso assoluto nei due processi.
-Esempio per l’utente `admin` sulla Pi.
+Esegui i due processi con lo stesso utente del sistema. Crea la directory
+del socket con permessi privati e stampa la riga di configurazione.
 
 ```sh
 install -d -m 700 "$HOME/.local/run/aps-kiosk-rfid"
+printf 'RFID_SOCKET=%s/.local/run/aps-kiosk-rfid/reader.sock\n' "$HOME"
 ```
 
-In `aps-kiosk/.env`:
-
-```dotenv
-RFID_SOCKET=/home/admin/.local/run/aps-kiosk-rfid/reader.sock
-```
+Copia la riga stampata in `aps-kiosk/.env`. Usa lo stesso percorso assoluto
+anche per il lettore.
 
 Per aggiornare i processi PM2 già registrati, ricompila prima il lettore con `make`.
 
@@ -173,16 +170,17 @@ NetworkManager scade autonomamente anche se il backend si arresta.
 Quando è il PLC a selezionare la pagina 11, il backend salva dopo una
 nuova lettura riuscita dal PLC.
 
-Il processo PM2 usa `nmcli` e `busctl` come utente normale. Verifica i
-permessi eseguendo `nmcli general permissions` con l’utente di PM2. Se le
-azioni qui sotto non risultano `yes`, crea il file
-`/etc/polkit-1/rules.d/49-aps-kiosk-network.rules` con `sudoedit` sulla Pi.
-Sostituisci `admin` se PM2 usa un altro utente. La regola concede queste
-azioni NetworkManager all’intero account Linux indicato.
+Il processo PM2 usa `nmcli` e `busctl` con l’utente del sistema che esegue
+il kiosk. Con lo stesso utente, verifica i permessi con
+`nmcli general permissions`. Se le azioni qui sotto non risultano `yes`,
+crea il file `/etc/polkit-1/rules.d/49-aps-kiosk-network.rules` con
+`sudoedit` sulla Pi. Sostituisci `UTENTE_DEL_SISTEMA` con il nome restituito
+da `id -un` nel terminale dell’utente del sistema che esegue PM2. La regola
+concede queste azioni NetworkManager all’intero account Linux indicato.
 
 ```js
 polkit.addRule(function (action, subject) {
-  if (subject.user === "admin" &&
+  if (subject.user === "UTENTE_DEL_SISTEMA" &&
       (action.id === "org.freedesktop.NetworkManager.network-control" ||
        action.id === "org.freedesktop.NetworkManager.settings.modify.system" ||
        action.id === "org.freedesktop.NetworkManager.checkpoint-rollback")) {
