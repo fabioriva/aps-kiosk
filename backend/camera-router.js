@@ -10,6 +10,7 @@ const STREAM_PATH = '/stream.mjpg';
 const FACE_PREVIEW_PATH = '/face/preview.mjpg';
 const FACE_PREVIEW_COOKIE = 'aps-face-preview';
 const FACE_PREVIEW_MS = 8000;
+const FACE_BOX_TIMEOUT_MS = 500;
 const FACE_TIMEOUT_MS = 6000;
 const FACE_STATES = new Set([
   'busy', 'empty', 'no_face', 'multiple', 'too_far', 'unstable', 'unknown', 'unavailable',
@@ -51,6 +52,12 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
   const router = express.Router();
   let pendingSession;
   let facePreview;
+
+  function getFacePreview(request) {
+    if (facePreview && !facePreview.controller.signal.aborted
+        && performance.now() < facePreview.expiresAt
+        && includesCookie(request, FACE_PREVIEW_COOKIE, facePreview.id)) return facePreview;
+  }
 
   router.use((_request, response, next) => {
     response.set('Cache-Control', 'no-store');
@@ -102,11 +109,9 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
     router.get(FACE_PREVIEW_PATH, (request, response) => {
       if (request.method !== 'GET') return response.sendStatus(405);
       if (!canRecognize()) return response.sendStatus(409);
-      const preview = facePreview;
-      if (!preview || preview.used || preview.controller.signal.aborted
-          || !includesCookie(request, FACE_PREVIEW_COOKIE, preview.id)) return response.sendStatus(403);
+      const preview = getFacePreview(request);
+      if (!preview || preview.used) return response.sendStatus(403);
       const remaining = Math.ceil(preview.expiresAt - performance.now());
-      if (remaining <= 0) return response.sendStatus(403);
 
       preview.used = true;
       const pageCheck = setInterval(() => {
@@ -116,6 +121,32 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
       streamCamera(response, AbortSignal.any([
         signal, preview.controller.signal, AbortSignal.timeout(remaining),
       ]));
+    });
+
+    router.get('/face/box', async (request, response) => {
+      if (!fromKiosk(request)) return response.sendStatus(403);
+      if (!canRecognize()) return response.sendStatus(409);
+      const preview = getFacePreview(request);
+      if (!preview) return response.sendStatus(403);
+
+      let box = null;
+      try {
+        const camera = await fetch(CAMERA_URL + '/face/box', {
+          headers: { 'X-APS-Face': '1', 'X-APS-Face-Preview': preview.id },
+          redirect: 'error',
+          signal: AbortSignal.any([signal, preview.controller.signal, AbortSignal.timeout(FACE_BOX_TIMEOUT_MS)]),
+        });
+        if (camera.ok) {
+          const result = (await camera.json())?.box;
+          if (Array.isArray(result) && result.length === 4 && result.every(Number.isFinite)) box = result;
+        } else {
+          await camera.body?.cancel();
+        }
+      } catch {
+        // The preview can continue without a face box.
+      }
+      if (!canRecognize() || getFacePreview(request) !== preview) box = null;
+      if (!response.destroyed) return response.json({ box });
     });
   }
 
@@ -140,8 +171,8 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
         });
       }
       if (!fromKiosk(request)) return response.sendStatus(403);
-      const preview = facePreview;
-      if (access && preview && includesCookie(request, FACE_PREVIEW_COOKIE, preview.id)) {
+      const preview = access ? getFacePreview(request) : undefined;
+      if (preview) {
         response.once('close', () => {
           preview.controller.abort();
           if (facePreview === preview) facePreview = undefined;
@@ -163,7 +194,11 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
       try {
         const camera = await fetch(`${CAMERA_URL}/face/${access ? 'recognize' : operation}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-APS-Face': '1' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-APS-Face': '1',
+            ...(preview ? { 'X-APS-Face-Preview': preview.id } : {}),
+          },
           body: JSON.stringify(manageProfile ? { userId } : {}),
           redirect: 'error',
           signal: AbortSignal.any([signal, controller.signal, AbortSignal.timeout(FACE_TIMEOUT_MS)]),

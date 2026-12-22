@@ -4,10 +4,12 @@
   import FaceAction from './FaceAction.svelte';
 
   const MOTION_POLL_MS = 1000;
+  const FACE_BOX_POLL_MS = 150;
   const IDLE_PAUSE_MS = 30000;
 
   let { prompt, locale, faceId, faceAccess } = $props();
   let preview = $state(false);
+  let faceBox = $state(null);
   let failed = $state(false);
   let video = $state();
   let idleSince;
@@ -30,6 +32,36 @@
     preview = visible;
     syncPlayback();
   }
+
+  $effect(() => {
+    if (!preview) return;
+    const boxController = new AbortController();
+    let next;
+
+    async function pollFaceBox() {
+      let box = null;
+      try {
+        const response = await fetch('/api/kiosk/camera/face/box', {
+          headers: { 'X-APS-Network': '1' },
+          signal: AbortSignal.any([boxController.signal, AbortSignal.timeout(750)]),
+        });
+        if (response.ok) box = (await response.json()).box;
+      } catch {
+        // The preview stays visible if the box is unavailable.
+      }
+
+      if (boxController.signal.aborted) return;
+      faceBox = box;
+      next = setTimeout(pollFaceBox, FACE_BOX_POLL_MS);
+    }
+
+    void pollFaceBox();
+    return () => {
+      boxController.abort();
+      clearTimeout(next);
+      faceBox = null;
+    };
+  });
 
   async function pollMotion() {
     let state;
@@ -66,8 +98,15 @@
       onerror={videoFailed}></video>
   {/if}
   {#if preview}
-    <img use:cameraStream={'/api/kiosk/camera/face/preview.mjpg'} alt="" width="640" height="480"
-      onerror={() => setPreview(false)} />
+    <div class="camera-preview" aria-hidden="true">
+      <img use:cameraStream={'/api/kiosk/camera/face/preview.mjpg'} alt="" width="640" height="480"
+        onerror={() => setPreview(false)} />
+      {#if faceBox}
+        <div class="face-box"
+          style:left={`${faceBox[0] * 100}%`} style:top={`${faceBox[1] * 100}%`}
+          style:width={`${faceBox[2] * 100}%`} style:height={`${faceBox[3] * 100}%`}></div>
+      {/if}
+    </div>
   {/if}
   <h2>{prompt}</h2>
   {#if faceId}<FaceAction {locale} {faceAccess} onPreview={setPreview} />{/if}
@@ -92,7 +131,20 @@
   }
 
   video[hidden] { display: none; }
-  img { transform: scaleX(-1); }
+  .camera-preview {
+    position: relative;
+    width: min(100%, calc(56dvh * 4 / 3));
+    overflow: hidden;
+    transform: scaleX(-1);
+  }
+
+  .face-box {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px solid #5eead4;
+    box-shadow: 0 0 0 1px #101820, inset 0 0 0 1px #101820;
+    pointer-events: none;
+  }
 
   h2 {
     margin: 0;
