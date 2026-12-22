@@ -223,7 +223,8 @@ usa `FACE_ID=1`, `FACE_ACCESS=1` e imposta `PARK_ID` al valore del PLC.
 Devono essere configurati anche `OFFSET_UID`, `OFFSET_DATA` e gli offset del
 flusso PIN. Con `FACE_ACCESS=0` resta disponibile la prova a schermo.
 
-**Accedi con il volto** usa il codice riconosciuto dal servizio camera come
+**Accedi con il volto** mostra l’anteprima a specchio della camera al posto
+del video durante il tentativo. Il codice riconosciuto viene usato come
 numero tessera (per esempio `001` diventa `1`). Il kiosk scrive `PARK_ID`,
 il numero tessera e un UID di otto byte a zero. Dopo la presa in carico, il
 PLC continua a scegliere le pagine e a verificare il PIN. L’accesso RFID

@@ -1,8 +1,8 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { formatMessage, getMessages } from './i18n/index.js';
 
-  let { locale, pin, onBack, faceAccess = false } = $props();
+  let { locale, pin, onBack, onPreview, faceAccess = false } = $props();
   let text = $derived(getMessages(locale).faceId);
   const keys = [...'1234567890', '⌫'];
   const controller = new AbortController();
@@ -26,6 +26,17 @@
     pendingOperation = operation;
     outcome = null;
     try {
+      if (operation === 'access' && onPreview) {
+        const preview = await fetch('/api/kiosk/camera/face/preview', {
+          method: 'POST',
+          headers: { 'X-APS-Network': '1' },
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(750)]),
+        }).catch(() => null);
+        if (preview?.ok && !controller.signal.aborted) {
+          onPreview(true);
+          await tick();
+        }
+      }
       const response = await fetch(`/api/kiosk/camera/face/${operation}`, {
         method: 'POST',
         headers: {
@@ -47,6 +58,7 @@
     } catch {
       if (!controller.signal.aborted) outcome = { state: 'unavailable' };
     } finally {
+      if (operation === 'access' && !controller.signal.aborted) onPreview?.(false);
       pendingOperation = null;
     }
   }

@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { cameraStream } from './camera-stream.js';
   import { getMessages } from './i18n/index.js';
 
   let { locale, pin, onBack } = $props();
@@ -28,11 +29,6 @@
       if (!signal.aborted) failed = true;
     }
   }
-
-  function stream(image) {
-    image.src = '/api/kiosk/camera/stream.mjpg';
-    return { destroy: () => image.removeAttribute('src') };
-  }
 </script>
 
 <section>
@@ -40,7 +36,7 @@
   {#if failed}
     <p role="alert">{text.unavailable}</p>
   {:else if ready}
-    <img use:stream alt={text.preview} width="640" height="480" onerror={() => failed = true} />
+    <img use:cameraStream={'/api/kiosk/camera/stream.mjpg'} alt={text.preview} width="640" height="480" onerror={() => failed = true} />
   {:else}
     <p role="status">{text.loading}</p>
   {/if}

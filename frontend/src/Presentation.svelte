@@ -1,11 +1,13 @@
 <script>
   import { onMount } from 'svelte';
+  import { cameraStream } from './camera-stream.js';
   import FaceAction from './FaceAction.svelte';
 
   const MOTION_POLL_MS = 1000;
   const IDLE_PAUSE_MS = 30000;
 
   let { prompt, locale, faceId, faceAccess } = $props();
+  let preview = $state(false);
   let failed = $state(false);
   let video = $state();
   let idleSince;
@@ -17,16 +19,16 @@
     clearTimeout(timer);
   }
 
-  function updatePlayback(state) {
+  function syncPlayback() {
     if (!video) return;
-    if (state === 'idle') {
-      const now = performance.now();
-      idleSince ??= now;
-      if (now - idleSince >= IDLE_PAUSE_MS && !video.paused) video.pause();
-    } else {
-      idleSince = undefined;
-      if (video.paused) void video.play().catch(() => {});
-    }
+    const idle = idleSince !== undefined && performance.now() - idleSince >= IDLE_PAUSE_MS;
+    if (preview || idle) video.pause();
+    else if (video.paused) void video.play().catch(() => {});
+  }
+
+  function setPreview(visible) {
+    preview = visible;
+    syncPlayback();
   }
 
   async function pollMotion() {
@@ -41,7 +43,9 @@
     }
 
     if (controller.signal.aborted) return;
-    updatePlayback(state);
+    if (state === 'idle') idleSince ??= performance.now();
+    else idleSince = undefined;
+    syncPlayback();
     timer = setTimeout(pollMotion, MOTION_POLL_MS);
   }
 
@@ -58,11 +62,15 @@
 
 <section>
   {#if !failed}
-    <video bind:this={video} src="/sotefin.mp4" autoplay loop muted playsinline aria-hidden="true"
+    <video bind:this={video} src="/sotefin.mp4" autoplay loop muted playsinline hidden={preview} aria-hidden="true"
       onerror={videoFailed}></video>
   {/if}
+  {#if preview}
+    <img use:cameraStream={'/api/kiosk/camera/face/preview.mjpg'} alt="" width="640" height="480"
+      onerror={() => setPreview(false)} />
+  {/if}
   <h2>{prompt}</h2>
-  {#if faceId}<FaceAction {locale} {faceAccess} />{/if}
+  {#if faceId}<FaceAction {locale} {faceAccess} onPreview={setPreview} />{/if}
 </section>
 
 <style>
@@ -75,12 +83,16 @@
     text-align: center;
   }
 
-  video {
+  video, img {
     display: block;
     width: 100%;
+    height: auto;
     max-height: 56dvh;
     object-fit: contain;
   }
+
+  video[hidden] { display: none; }
+  img { transform: scaleX(-1); }
 
   h2 {
     margin: 0;

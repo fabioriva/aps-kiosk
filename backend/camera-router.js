@@ -7,6 +7,9 @@ const STREAM_TIMEOUT_MS = 3000;
 const MOTION_TIMEOUT_MS = 750;
 const COOKIE_NAME = 'aps-camera';
 const STREAM_PATH = '/stream.mjpg';
+const FACE_PREVIEW_PATH = '/face/preview.mjpg';
+const FACE_PREVIEW_COOKIE = 'aps-face-preview';
+const FACE_PREVIEW_MS = 8000;
 const FACE_TIMEOUT_MS = 6000;
 const FACE_STATES = new Set([
   'busy', 'empty', 'no_face', 'multiple', 'too_far', 'unstable', 'unknown', 'unavailable',
@@ -14,10 +17,40 @@ const FACE_STATES = new Set([
 const USER_ID = /^[0-9]{1,8}$/;
 const CAMERA_URL = 'http://127.0.0.1:8000';
 
+function includesCookie(request, name, id) {
+  return (request.get('Cookie') ?? '').split(';')
+    .some(cookie => cookie.trim() === `${name}=${id}`);
+}
+
+function streamCamera(response, signal) {
+  function unavailable() {
+    if (response.destroyed || response.writableEnded) return;
+    if (response.headersSent) response.destroy();
+    else response.sendStatus(503);
+  }
+
+  const upstream = get(CAMERA_URL + STREAM_PATH, { signal, timeout: STREAM_TIMEOUT_MS }, video => {
+    const contentType = video.headers['content-type'];
+    video.on('error', unavailable);
+    if (video.statusCode !== 200 || !/^multipart\/x-mixed-replace\s*;\s*boundary=/i.test(contentType ?? '')) {
+      video.destroy();
+      unavailable();
+      return;
+    }
+    response.set('Content-Type', contentType);
+    response.set('Cross-Origin-Resource-Policy', 'same-origin');
+    video.pipe(response);
+  });
+  upstream.once('timeout', () => upstream.destroy(new Error('Camera stream timed out')));
+  upstream.on('error', unavailable);
+  response.once('close', () => upstream.destroy());
+}
+
 export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus }, signal, options) {
   const { canRecognize, traceFace, submitFaceAccess } = options;
   const router = express.Router();
   let pendingSession;
+  let facePreview;
 
   router.use((_request, response, next) => {
     response.set('Cache-Control', 'no-store');
@@ -46,6 +79,46 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
     if (!response.destroyed) return response.status(503).json({ state: 'unavailable' });
   });
 
+  if (canRecognize && submitFaceAccess) {
+    router.post('/face/preview', (request, response) => {
+      if (!fromKiosk(request)) return response.sendStatus(403);
+      if (!canRecognize()) return response.sendStatus(409);
+
+      facePreview?.controller.abort();
+      facePreview = {
+        id: randomUUID(),
+        controller: new AbortController(),
+        expiresAt: performance.now() + FACE_PREVIEW_MS,
+        used: false,
+      };
+      return response.cookie(FACE_PREVIEW_COOKIE, facePreview.id, {
+        httpOnly: true,
+        sameSite: 'strict',
+        path: request.baseUrl + '/face',
+        maxAge: FACE_PREVIEW_MS,
+      }).sendStatus(204);
+    });
+
+    router.get(FACE_PREVIEW_PATH, (request, response) => {
+      if (request.method !== 'GET') return response.sendStatus(405);
+      if (!canRecognize()) return response.sendStatus(409);
+      const preview = facePreview;
+      if (!preview || preview.used || preview.controller.signal.aborted
+          || !includesCookie(request, FACE_PREVIEW_COOKIE, preview.id)) return response.sendStatus(403);
+      const remaining = Math.ceil(preview.expiresAt - performance.now());
+      if (remaining <= 0) return response.sendStatus(403);
+
+      preview.used = true;
+      const pageCheck = setInterval(() => {
+        if (!canRecognize()) preview.controller.abort();
+      }, 200);
+      response.once('close', () => clearInterval(pageCheck));
+      streamCamera(response, AbortSignal.any([
+        signal, preview.controller.signal, AbortSignal.timeout(remaining),
+      ]));
+    });
+  }
+
   if (canRecognize) {
     router.post('/face/:operation', express.json({ limit: '128b' }), async (request, response) => {
       const { operation } = request.params;
@@ -67,6 +140,13 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
         });
       }
       if (!fromKiosk(request)) return response.sendStatus(403);
+      const preview = facePreview;
+      if (access && preview && includesCookie(request, FACE_PREVIEW_COOKIE, preview.id)) {
+        response.once('close', () => {
+          preview.controller.abort();
+          if (facePreview === preview) facePreview = undefined;
+        });
+      }
 
       const { userId } = request.body ?? {};
       if (manageProfile) {
@@ -136,34 +216,12 @@ export function createCameraRouter({ localViewAvailable, fromKiosk, pinStatus },
   router.get(STREAM_PATH, (request, response) => {
     if (request.method !== 'GET') return response.sendStatus(405);
     if (!localViewAvailable()) return response.sendStatus(409);
-    const cookie = (request.get('Cookie') ?? '').split(';').map(value => value.trim());
     if (!pendingSession || performance.now() >= pendingSession.expiresAt
-      || !cookie.includes(`${COOKIE_NAME}=${pendingSession.id}`)) return response.sendStatus(403);
+      || !includesCookie(request, COOKIE_NAME, pendingSession.id)) return response.sendStatus(403);
 
     pendingSession = undefined;
     response.clearCookie(COOKIE_NAME, { path: request.baseUrl + STREAM_PATH });
-
-    function unavailable() {
-      if (response.destroyed || response.writableEnded) return;
-      if (response.headersSent) response.destroy();
-      else response.sendStatus(503);
-    }
-
-    const upstream = get(CAMERA_URL + STREAM_PATH, { signal, timeout: STREAM_TIMEOUT_MS }, video => {
-      const contentType = video.headers['content-type'];
-      video.on('error', unavailable);
-      if (video.statusCode !== 200 || !/^multipart\/x-mixed-replace\s*;\s*boundary=/i.test(contentType ?? '')) {
-        video.destroy();
-        unavailable();
-        return;
-      }
-      response.set('Content-Type', contentType);
-      response.set('Cross-Origin-Resource-Policy', 'same-origin');
-      video.pipe(response);
-    });
-    upstream.once('timeout', () => upstream.destroy(new Error('Camera stream timed out')));
-    upstream.on('error', unavailable);
-    response.once('close', () => upstream.destroy());
+    streamCamera(response, signal);
   });
 
   return router;
